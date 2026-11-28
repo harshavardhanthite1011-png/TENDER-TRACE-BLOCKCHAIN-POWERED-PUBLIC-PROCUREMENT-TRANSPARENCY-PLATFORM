@@ -1,0 +1,28 @@
+{
+  "name": "@tendertrace/contracts",
+  "version": "1.0.0",
+  "description": "Smart contracts for TenderTrace",
+  "main": "index.js",
+  "scripts": {
+    "compile": "env HOME=/tmp/hardhat_home hardhat compile",
+    "test": "env HOME=/tmp/hardhat_home hardhat test",
+    "test:coverage": "env HOME=/tmp/hardhat_home hardhat coverage",
+    "node": "env HOME=/tmp/hardhat_home hardhat node",
+    "deploy:local": "env HOME=/tmp/hardhat_home hardhat run scripts/deploy.ts --network localhost",
+    "deploy:sepolia": "env HOME=/tmp/hardhat_home hardhat run scripts/deploy.ts --network sepolia",
+    "clean": "env HOME=/tmp/hardhat_home hardhat clean"
+  },
+  "devDependencies": {
+    "@nomicfoundation/hardhat-toolbox": "^5.0.0",
+    "@openzeppelin/contracts": "^5.0.2",
+    "@types/chai": "^4.3.16",
+    "@types/mocha": "^10.0.9",
+    "@types/node": "^20.14.0",
+    "chai": "^4.3.10",
+    "dotenv": "^16.4.5",
+    "ethers": "^6.13.0",
+    "hardhat": "^2.22.15",
+    "ts-node": "^10.9.2",
+    "typescript": "^5.6.3"
+  }
+}

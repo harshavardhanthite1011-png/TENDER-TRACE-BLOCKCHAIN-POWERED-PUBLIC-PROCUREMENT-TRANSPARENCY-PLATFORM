@@ -1,0 +1,27 @@
+# Dependency and build artifacts
+node_modules/
+dist/
+build/
+coverage/
+.turbo/
+.cache/
+
+# Environment files
+.env
+.env.local
+.env.*.local
+!.env.example
+
+# Hardhat artifacts
+packages/contracts/cache/
+packages/contracts/artifacts/
+packages/contracts/typechain-types/
+
+# SQLite / Prisma artifacts if local
+packages/backend/prisma/*.db
+packages/backend/prisma/*.db-journal
+
+# Uploads & Temp files
+uploads/
+*.log
+.DS_Store

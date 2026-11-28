@@ -1,0 +1,22 @@
+{
+  "name": "@tendertrace/shared",
+  "version": "1.0.0",
+  "type": "module",
+  "description": "Shared types, constants, and utilities for TenderTrace",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "exports": {
+    ".": {
+      "import": "./dist/index.js",
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc",
+    "clean": "rm -rf dist"
+  },
+  "devDependencies": {
+    "typescript": "^5.6.3"
+  }
+}
