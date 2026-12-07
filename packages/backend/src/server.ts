@@ -8,6 +8,7 @@ const server = app.listen(config.port, () => {
   console.log(`🏛️  TENDERTRACE REST API SERVER RUNNING          `);
   console.log(`📡 Listening on: http://localhost:${config.port}/api/v1 `);
   console.log(`🛡️  Environment: ${config.env}                       `);
+  console.log(`🗄️  Persistence: ${config.usePostgres ? 'PostgreSQL (PrismaPersistenceStore)' : 'In-Memory (ResilientDbStore)'}`);
   console.log(`🌐 Public Portal: ${config.frontendUrl}            `);
   console.log(`=================================================`);
 });

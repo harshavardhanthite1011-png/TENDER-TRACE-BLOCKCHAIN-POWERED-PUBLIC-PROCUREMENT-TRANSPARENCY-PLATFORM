@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import { PaymentController } from '../controllers/paymentController';
 import { authenticateJWT } from '../middleware/auth';
-import { requireRoles } from '../middleware/rbac';
+import { requireRoles, blockSimulationInProduction, requireVerifiedWallet } from '../middleware/rbac';
 import { UserRole } from '@tendertrace/shared';
 
 const router = Router();
@@ -12,15 +12,19 @@ router.get('/', authenticateJWT, PaymentController.listPayments);
 router.post(
   '/request',
   authenticateJWT,
-  requireRoles(UserRole.CONTRACTOR, UserRole.DEPARTMENT_OFFICER, UserRole.GOVERNMENT_ADMIN),
+  blockSimulationInProduction,
+  requireVerifiedWallet,
+  requireRoles(UserRole.CONTRACTOR, UserRole.DEPARTMENT_OFFICER),
   PaymentController.requestPayment
 );
 
-// Finance Officer approves payment
+// Finance Officer approves payment (1st or 2nd distinct Finance Officer approval)
 router.post(
   '/:id/approve',
   authenticateJWT,
-  requireRoles(UserRole.FINANCE_OFFICER, UserRole.GOVERNMENT_ADMIN),
+  blockSimulationInProduction,
+  requireVerifiedWallet,
+  requireRoles(UserRole.FINANCE_OFFICER),
   PaymentController.approvePayment
 );
 
@@ -28,7 +32,9 @@ router.post(
 router.post(
   '/:id/settle',
   authenticateJWT,
-  requireRoles(UserRole.FINANCE_OFFICER, UserRole.GOVERNMENT_ADMIN),
+  blockSimulationInProduction,
+  requireVerifiedWallet,
+  requireRoles(UserRole.FINANCE_OFFICER),
   PaymentController.settlePayment
 );
 

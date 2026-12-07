@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import { MilestoneController } from '../controllers/milestoneController';
 import { authenticateJWT } from '../middleware/auth';
-import { requireRoles } from '../middleware/rbac';
+import { requireRoles, blockSimulationInProduction, requireVerifiedWallet } from '../middleware/rbac';
 import { UserRole } from '@tendertrace/shared';
 
 const router = Router();
@@ -10,7 +10,9 @@ const router = Router();
 router.post(
   '/:id/evidence',
   authenticateJWT,
-  requireRoles(UserRole.CONTRACTOR, UserRole.GOVERNMENT_ADMIN),
+  blockSimulationInProduction,
+  requireVerifiedWallet,
+  requireRoles(UserRole.CONTRACTOR),
   MilestoneController.submitEvidence
 );
 
@@ -18,7 +20,9 @@ router.post(
 router.post(
   '/:id/inspect',
   authenticateJWT,
-  requireRoles(UserRole.ENGINEER, UserRole.GOVERNMENT_ADMIN),
+  blockSimulationInProduction,
+  requireVerifiedWallet,
+  requireRoles(UserRole.ENGINEER),
   MilestoneController.inspectMilestone
 );
 
@@ -26,7 +30,9 @@ router.post(
 router.post(
   '/:id/approve',
   authenticateJWT,
-  requireRoles(UserRole.DEPARTMENT_OFFICER, UserRole.GOVERNMENT_ADMIN),
+  blockSimulationInProduction,
+  requireVerifiedWallet,
+  requireRoles(UserRole.DEPARTMENT_OFFICER),
   MilestoneController.approveMilestone
 );
 
@@ -34,7 +40,9 @@ router.post(
 router.post(
   '/:id/reject',
   authenticateJWT,
-  requireRoles(UserRole.DEPARTMENT_OFFICER, UserRole.GOVERNMENT_ADMIN),
+  blockSimulationInProduction,
+  requireVerifiedWallet,
+  requireRoles(UserRole.DEPARTMENT_OFFICER),
   MilestoneController.rejectMilestone
 );
 

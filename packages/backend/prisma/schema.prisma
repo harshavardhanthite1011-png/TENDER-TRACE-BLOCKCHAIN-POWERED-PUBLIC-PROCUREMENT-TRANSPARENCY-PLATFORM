@@ -54,6 +54,7 @@ enum MilestoneStatus {
 
 enum PaymentStatus {
   REQUESTED
+  PARTIALLY_APPROVED
   APPROVED
   SETTLED
   REJECTED
@@ -100,6 +101,7 @@ model User {
   phoneNumber    String?
   role           Role         @default(PUBLIC)
   walletAddress  String?      @unique
+  walletVerified Boolean      @default(false)
   departmentId   String?
   department     Department?  @relation(fields: [departmentId], references: [id], onDelete: SetNull)
   contractorId   String?      @unique
@@ -112,8 +114,9 @@ model User {
   notifications  Notification[]
   approvals      Approval[]
   submittedEvidence MilestoneEvidence[]
-  requestedPayments Payment[]    @relation("RequestedPayments")
-  approvedPayments  Payment[]    @relation("ApprovedPayments")
+  requestedPayments     Payment[]    @relation("RequestedPayments")
+  firstApprovedPayments Payment[]    @relation("FirstApprovedPayments")
+  approvedPayments      Payment[]    @relation("ApprovedPayments")
 
   @@index([role])
   @@index([walletAddress])
@@ -167,8 +170,8 @@ model Tender {
   status               TenderStatus @default(DRAFT)
   bidOpeningDate       DateTime
   bidClosingDate       DateTime
-  onChainTenderId      BigInt?
-  blockchainTxHash     String?
+  onChainTenderId      BigInt?      @unique
+  blockchainTxHash     String?      @unique
   createdAt            DateTime     @default(now())
   updatedAt            DateTime     @updatedAt
 
@@ -184,19 +187,20 @@ model Tender {
 }
 
 model Bid {
-  id               String       @id @default(uuid())
-  tenderId         String
-  tender           Tender       @relation(fields: [tenderId], references: [id], onDelete: Cascade)
-  contractorId     String
-  contractor       Contractor   @relation(fields: [contractorId], references: [id], onDelete: Restrict)
-  bidAmountPaise   BigInt?
-  commitmentHash   String
-  nonce            String?
-  status           BidStatus    @default(SUBMITTED_COMMITMENT)
-  submittedAt      DateTime     @default(now())
-  revealedAt       DateTime?
-  blockchainTxHash String?
-  documents        Document[]
+  id                String       @id @default(uuid())
+  tenderId          String
+  tender            Tender       @relation(fields: [tenderId], references: [id], onDelete: Cascade)
+  contractorId      String
+  contractor        Contractor   @relation(fields: [contractorId], references: [id], onDelete: Restrict)
+  bidAmountPaise    BigInt?
+  commitmentHash    String
+  commitmentVersion Int          @default(2)
+  nonce             String?
+  status            BidStatus    @default(SUBMITTED_COMMITMENT)
+  submittedAt       DateTime     @default(now())
+  revealedAt        DateTime?
+  blockchainTxHash  String?      @unique
+  documents         Document[]
 
   @@unique([tenderId, contractorId])
   @@index([tenderId])
@@ -219,19 +223,22 @@ model TenderAward {
 }
 
 model Project {
-  id                   String        @id @default(uuid())
-  projectCode          String        @unique
-  tenderId             String        @unique
-  tender               Tender        @relation(fields: [tenderId], references: [id], onDelete: Restrict)
-  contractorId         String
-  contractor           Contractor    @relation(fields: [contractorId], references: [id], onDelete: Restrict)
-  departmentId         String
-  department           Department    @relation(fields: [departmentId], references: [id], onDelete: Restrict)
-  title                String
-  description          String
-  totalBudgetPaise     BigInt
-  disbursedAmountPaise BigInt        @default(0)
-  status               ProjectStatus @default(INITIALIZED)
+  id                     String        @id @default(uuid())
+  projectCode            String        @unique
+  tenderId               String        @unique
+  tender                 Tender        @relation(fields: [tenderId], references: [id], onDelete: Restrict)
+  contractorId           String
+  contractor             Contractor    @relation(fields: [contractorId], references: [id], onDelete: Restrict)
+  departmentId           String
+  department             Department    @relation(fields: [departmentId], references: [id], onDelete: Restrict)
+  title                  String
+  description            String
+  totalBudgetPaise       BigInt
+  disbursedAmountPaise   BigInt        @default(0)
+  onChainProjectId       BigInt?       @unique
+  budgetAllocated        Boolean       @default(false)
+  budgetAllocationTxHash String?       @unique
+  status                 ProjectStatus @default(INITIALIZED)
   startDate            DateTime      @default(now())
   targetCompletionDate DateTime
   actualCompletionDate DateTime?
@@ -258,9 +265,9 @@ model Milestone {
   estimatedDurationDays Int
   allocatedAmountPaise  BigInt
   status                MilestoneStatus @default(PENDING)
-  onChainMilestoneId    BigInt?
+  onChainMilestoneId    BigInt?         @unique
   evidenceHash          String?
-  blockchainTxHash      String?
+  blockchainTxHash      String?         @unique
   createdAt             DateTime        @default(now())
   updatedAt             DateTime        @updatedAt
 
@@ -317,22 +324,27 @@ model Approval {
 model Payment {
   id                    String        @id @default(uuid())
   paymentReference      String        @unique
+  onChainPaymentId      BigInt?       @unique
   projectId             String
   project               Project       @relation(fields: [projectId], references: [id], onDelete: Restrict)
-  milestoneId           String
+  milestoneId           String        @unique
   milestone             Milestone     @relation(fields: [milestoneId], references: [id], onDelete: Restrict)
   amountPaise           BigInt
   status                PaymentStatus @default(REQUESTED)
   requestedById         String
   requestedBy           User          @relation("RequestedPayments", fields: [requestedById], references: [id], onDelete: Restrict)
+  firstApproverId       String?
+  firstApprover         User?         @relation("FirstApprovedPayments", fields: [firstApproverId], references: [id], onDelete: SetNull)
+  firstApprovedAt       DateTime?
   approvedById          String?
   approvedBy            User?         @relation("ApprovedPayments", fields: [approvedById], references: [id], onDelete: SetNull)
+  approvalCount         Int           @default(0)
   externalBankReference String?
   isSimulated           Boolean       @default(false)
   requestedAt           DateTime      @default(now())
   approvedAt            DateTime?
   settledAt             DateTime?
-  blockchainTxHash      String?
+  blockchainTxHash      String?       @unique
 
   approvals             Approval[]
   blockchainTx          BlockchainTransaction? @relation(fields: [blockchainTxId], references: [id])
@@ -406,6 +418,9 @@ model BlockchainTransaction {
   blockNumber     BigInt?
   status          TransactionStatus @default(PENDING)
   gasUsed         BigInt?
+  isSimulated     Boolean           @default(false)
+  entityType      String?
+  entityId        String?
   errorMessage    String?
   createdAt       DateTime          @default(now())
   confirmedAt     DateTime?

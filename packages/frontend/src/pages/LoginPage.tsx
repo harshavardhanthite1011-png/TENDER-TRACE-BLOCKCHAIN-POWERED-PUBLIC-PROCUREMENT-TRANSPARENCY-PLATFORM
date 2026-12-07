@@ -38,6 +38,8 @@ export const LoginPage: React.FC = () => {
       // Route based on role
       switch (role) {
         case 'GOVERNMENT_ADMIN':
+          navigate('/dashboard/admin');
+          break;
         case 'DEPARTMENT_OFFICER':
           navigate('/dashboard/government');
           break;
@@ -48,6 +50,7 @@ export const LoginPage: React.FC = () => {
           navigate('/dashboard/engineer');
           break;
         case 'FINANCE_OFFICER':
+        case 'FINANCE_OFFICER_2':
           navigate('/dashboard/finance');
           break;
         case 'AUDITOR':
@@ -107,7 +110,7 @@ export const LoginPage: React.FC = () => {
                 key={roleKey}
                 onClick={() => handleQuickRoleSelect(roleKey)}
                 disabled={loading}
-                className="px-2.5 py-1.5 rounded-lg text-left bg-white hover:bg-slate-50 border border-slate-200/80 shadow-2xs transition-all text-[11px] flex flex-col group hover:border-brand-500"
+                className="px-2.5 py-1.5 rounded-lg text-left bg-white hover:bg-slate-50 border border-slate-200/80 shadow-sm transition-all text-[11px] flex flex-col group hover:border-brand-500"
               >
                 <span className="font-semibold text-slate-800 group-hover:text-brand-700 truncate">
                   {data.roleName}

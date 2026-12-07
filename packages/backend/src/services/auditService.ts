@@ -16,14 +16,15 @@ export class AuditService {
   /**
    * Forensic analysis engine that identifies suspicious procurement patterns
    */
-  getSuspiciousActivityAlerts(): AnomalyAlert[] {
+  async getSuspiciousActivityAlerts(): Promise<AnomalyAlert[]> {
     const alerts: AnomalyAlert[] = [];
-    const tenders = dbStore.getTenders();
-    const projects = dbStore.getProjects();
+    const tenders = await dbStore.getTenders();
+    const projects = await dbStore.getProjects();
 
     // 1. Check for Bid Closeness / Potential Bid Rigging
     for (const tender of tenders) {
-      const bids = dbStore.getBidsForTender(tender.id).filter((b) => b.bidAmountPaise);
+      const allBids = await dbStore.getBidsForTender(tender.id);
+      const bids = allBids.filter((b: any) => b.bidAmountPaise);
       if (bids.length >= 2) {
         const amounts = bids.map((b) => Number(b.bidAmountPaise));
         amounts.sort((a, b) => a - b);
@@ -63,7 +64,7 @@ export class AuditService {
       }
 
       // Check complaints surge
-      const complaints = dbStore.getComplaints(project.id);
+      const complaints = await dbStore.getComplaints(project.id);
       if (complaints.length >= 2) {
         alerts.push({
           id: `alert-comp-${project.id}`,
@@ -83,9 +84,9 @@ export class AuditService {
   /**
    * Generates aggregated forensic financial statistics for Auditors
    */
-  getAuditorFinancialOverview() {
-    const projects = dbStore.getProjects();
-    const payments = dbStore.getPayments();
+  async getAuditorFinancialOverview() {
+    const projects = await dbStore.getProjects();
+    const payments = await dbStore.getPayments();
 
     let totalAllocatedPaise = 0n;
     let totalSettledPaise = 0n;
@@ -98,7 +99,7 @@ export class AuditService {
     for (const py of payments) {
       if (py.status === 'SETTLED') {
         totalSettledPaise += BigInt(py.amountPaise);
-      } else if (py.status === 'REQUESTED' || py.status === 'APPROVED') {
+      } else if (py.status === 'REQUESTED' || py.status === 'PARTIALLY_APPROVED' || py.status === 'APPROVED') {
         totalPendingApprovalPaise += BigInt(py.amountPaise);
       }
     }

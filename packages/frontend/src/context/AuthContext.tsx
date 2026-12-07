@@ -50,7 +50,12 @@ export const DEMO_USERS: Record<string, { email: string; label: string; roleName
   [UserRole.FINANCE_OFFICER]: {
     email: 'finance@treasury.gov.in',
     label: 'Anand Verma (Chief Accounts Officer)',
-    roleName: 'Finance Officer',
+    roleName: 'Finance Approver 1',
+  },
+  FINANCE_OFFICER_2: {
+    email: 'finance2@treasury.gov.in',
+    label: 'Kavita Iyer (Deputy Finance Director)',
+    roleName: 'Finance Approver 2',
   },
   [UserRole.AUDITOR]: {
     email: 'auditor@cag.gov.in',

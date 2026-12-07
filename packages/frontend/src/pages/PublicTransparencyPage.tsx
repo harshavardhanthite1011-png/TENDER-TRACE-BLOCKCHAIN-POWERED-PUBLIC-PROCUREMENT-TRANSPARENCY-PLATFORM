@@ -6,9 +6,7 @@ import { BlockchainTxBadge } from '../components/BlockchainTxBadge';
 import { Modal } from '../components/Modal';
 import {
   Search,
-  Filter,
   Building2,
-  Calendar,
   Layers,
   ArrowRight,
   ShieldCheck,
@@ -44,7 +42,11 @@ export const PublicTransparencyPage: React.FC = () => {
     try {
       const [tendersRes, projectsRes] = await Promise.all([
         api.get('/public/tenders', {
-          params: { search: searchQuery || undefined, status: selectedStatus || undefined },
+          params: {
+            search: searchQuery || undefined,
+            status: selectedStatus || undefined,
+            category: selectedCategory || undefined,
+          },
         }),
         api.get('/projects'),
       ]);

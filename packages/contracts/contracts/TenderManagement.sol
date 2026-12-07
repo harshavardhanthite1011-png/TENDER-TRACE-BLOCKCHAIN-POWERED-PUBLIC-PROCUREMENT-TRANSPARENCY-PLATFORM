@@ -43,7 +43,24 @@ contract TenderManagement is AccessControl, ReentrancyGuard, Pausable {
         require(rootAdmin != address(0), "Invalid root admin address");
         _grantRole(DEFAULT_ADMIN_ROLE, rootAdmin);
         _grantRole(ADMIN_ROLE, rootAdmin);
-        _grantRole(DEPARTMENT_OFFICER_ROLE, rootAdmin);
+    }
+
+    /**
+     * @notice Enforces separation between governance admin roles and DEPARTMENT_OFFICER_ROLE.
+     */
+    function grantRole(bytes32 role, address account) public override onlyRole(getRoleAdmin(role)) {
+        if (role == DEPARTMENT_OFFICER_ROLE) {
+            require(
+                !hasRole(ADMIN_ROLE, account) && !hasRole(DEFAULT_ADMIN_ROLE, account),
+                "Role separation: ADMIN cannot hold DEPARTMENT_OFFICER_ROLE"
+            );
+        } else if (role == ADMIN_ROLE || role == DEFAULT_ADMIN_ROLE) {
+            require(
+                !hasRole(DEPARTMENT_OFFICER_ROLE, account),
+                "Role separation: DEPARTMENT_OFFICER cannot hold ADMIN_ROLE"
+            );
+        }
+        super.grantRole(role, account);
     }
 
     function createTender(
@@ -109,6 +126,11 @@ contract TenderManagement is AccessControl, ReentrancyGuard, Pausable {
         require(tender.id != 0, "Tender does not exist");
         require(tender.status == TenderStatus.EVALUATION, "Tender must be in EVALUATION status");
         require(contractor != address(0), "Invalid contractor address");
+        require(contractor != msg.sender, "Officer cannot award tender to self");
+        require(
+            !hasRole(ADMIN_ROLE, contractor) && !hasRole(DEPARTMENT_OFFICER_ROLE, contractor),
+            "Officials cannot be awarded public tenders"
+        );
         require(awardedAmountPaise > 0, "Awarded amount must be > 0");
 
         tender.status = TenderStatus.AWARDED;

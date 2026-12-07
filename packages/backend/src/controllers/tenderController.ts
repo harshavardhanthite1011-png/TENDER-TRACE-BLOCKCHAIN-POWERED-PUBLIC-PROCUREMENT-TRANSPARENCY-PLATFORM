@@ -2,17 +2,22 @@ import { Request, Response, NextFunction } from 'express';
 import { dbStore } from '../db/prisma';
 import { formatPaiseToINR, inrToPaise } from '@tendertrace/shared';
 import { blockchainSyncService } from '../services/blockchainSyncService';
+import { getDeployedContractAddress } from '../config/blockchain';
+import { config } from '../config/env';
 
 export class TenderController {
   static async listTenders(req: Request, res: Response, next: NextFunction) {
     try {
       const { status, departmentId, search } = req.query as any;
-      const tenders = dbStore.getTenders({ status, departmentId, search });
+      const tenders = await dbStore.getTenders({ status, departmentId, search });
 
-      const formatted = tenders.map((t) => ({
+      const formatted = tenders.map((t: any) => ({
         ...t,
         estimatedBudgetPaise: t.estimatedBudgetPaise.toString(),
         estimatedBudgetFormatted: formatPaiseToINR(t.estimatedBudgetPaise),
+        onChainTenderId: t.onChainTenderId !== undefined && t.onChainTenderId !== null
+          ? t.onChainTenderId.toString()
+          : undefined,
       }));
 
       return res.json({
@@ -28,7 +33,7 @@ export class TenderController {
   static async getTenderById(req: Request, res: Response, next: NextFunction) {
     try {
       const { id } = req.params;
-      const tender = dbStore.getTenderById(id);
+      const tender = await dbStore.getTenderById(id);
 
       if (!tender) {
         return res.status(404).json({ success: false, error: 'Tender not found.' });
@@ -55,6 +60,23 @@ export class TenderController {
           ...tender,
           estimatedBudgetPaise: tender.estimatedBudgetPaise.toString(),
           estimatedBudgetFormatted: formatPaiseToINR(tender.estimatedBudgetPaise),
+          onChainTenderId: tender.onChainTenderId !== undefined && tender.onChainTenderId !== null
+            ? tender.onChainTenderId.toString()
+            : undefined,
+          award: tender.award
+            ? {
+                ...tender.award,
+                awardedAmountPaise: tender.award.awardedAmountPaise.toString(),
+                awardedAmountFormatted: formatPaiseToINR(tender.award.awardedAmountPaise),
+              }
+            : tender.award,
+          project: tender.project
+            ? {
+                ...tender.project,
+                totalBudgetPaise: BigInt(tender.project.totalBudgetPaise).toString(),
+                disbursedAmountPaise: BigInt(tender.project.disbursedAmountPaise || 0n).toString(),
+              }
+            : tender.project,
           bids: sanitizedBids,
         },
       });
@@ -79,24 +101,58 @@ export class TenderController {
         blockchainTxHash,
       } = req.body;
 
+      const isSimulated = Boolean(req.body.isSimulated);
+      if (isSimulated && config.env === 'production') {
+        return res.status(403).json({
+          success: false,
+          error: 'Simulated tender creation is strictly prohibited in production.',
+        });
+      }
+
       const budget = estimatedBudgetPaise ? BigInt(estimatedBudgetPaise) : inrToPaise(estimatedBudgetRupees);
       if (budget <= 0n) {
         return res.status(400).json({ success: false, error: 'Estimated budget must be greater than zero.' });
       }
 
+      let resolvedOnChainTenderId: bigint | undefined = onChainTenderId ? BigInt(onChainTenderId) : undefined;
+      if (blockchainTxHash && !isSimulated) {
+        const txCheck = await blockchainSyncService.verifyTransaction(blockchainTxHash);
+        if (!txCheck.isValid) {
+          return res.status(400).json({
+            success: false,
+            error: txCheck.error || 'On-chain tender creation receipt verification failed.',
+          });
+        }
+        const emittedTenderId = await blockchainSyncService.extractEmittedEntityId({
+          txHash: blockchainTxHash,
+          contractName: 'TenderManagement',
+          eventName: 'TenderCreated',
+          argName: 'tenderId',
+        });
+        if (emittedTenderId !== null) {
+          resolvedOnChainTenderId = emittedTenderId;
+        }
+      }
+
       const tenderNumber = `TN/PWD/2026/${Math.floor(100 + Math.random() * 900)}`;
 
-      const newTender = dbStore.createTender({
+      const departments = await dbStore.getDepartments();
+      const resolvedDepartmentId = departmentId || req.user!.departmentId || departments[0]?.id;
+      if (!resolvedDepartmentId) {
+        return res.status(400).json({ success: false, error: 'No government department configured.' });
+      }
+
+      const newTender = await dbStore.createTender({
         tenderNumber,
         title,
         description,
-        departmentId: departmentId || req.user!.departmentId || 'dept-pwd-001',
+        departmentId: resolvedDepartmentId,
         estimatedBudgetPaise: budget,
         category: category || 'Roads & Infrastructure',
         location: location || 'Maharashtra',
         bidOpeningDate: bidOpeningDate ? new Date(bidOpeningDate) : new Date(),
         bidClosingDate: new Date(bidClosingDate),
-        onChainTenderId: onChainTenderId ? BigInt(onChainTenderId) : undefined,
+        onChainTenderId: resolvedOnChainTenderId,
         blockchainTxHash,
       });
 
@@ -104,12 +160,15 @@ export class TenderController {
         await blockchainSyncService.recordConfirmedTransaction({
           txHash: blockchainTxHash,
           contractName: 'TenderManagement',
-          contractAddress: '0x5FbDB2315678afecb367f032d93F642f64180aa3',
+          contractAddress: getDeployedContractAddress('TenderManagement') || '0x0000000000000000000000000000000000000000',
           methodName: 'createTender',
+          isSimulated,
+          entityType: 'Tender',
+          entityId: newTender.id,
         });
       }
 
-      dbStore.createAuditLog({
+      await dbStore.createAuditLog({
         userId: req.user!.id,
         userRole: req.user!.role,
         action: 'TENDER_CREATED',
@@ -126,6 +185,7 @@ export class TenderController {
           ...newTender,
           estimatedBudgetPaise: newTender.estimatedBudgetPaise.toString(),
           estimatedBudgetFormatted: formatPaiseToINR(newTender.estimatedBudgetPaise),
+          onChainTenderId: newTender.onChainTenderId?.toString(),
         },
       });
     } catch (err) {
@@ -137,18 +197,48 @@ export class TenderController {
     try {
       const { id } = req.params;
       const { blockchainTxHash } = req.body;
+      const isSimulated = Boolean(req.body.isSimulated);
 
-      const tender = dbStore.getTenderById(id);
+      if (isSimulated && config.env === 'production') {
+        return res.status(403).json({
+          success: false,
+          error: 'Simulated tender publishing is strictly prohibited in production.',
+        });
+      }
+
+      const tender = await dbStore.getTenderById(id);
       if (!tender) {
         return res.status(404).json({ success: false, error: 'Tender not found.' });
       }
 
-      const updated = dbStore.updateTender(id, {
+      if (blockchainTxHash && !isSimulated) {
+        const txCheck = await blockchainSyncService.verifyTransaction(blockchainTxHash);
+        if (!txCheck.isValid) {
+          return res.status(400).json({
+            success: false,
+            error: txCheck.error || 'On-chain tender publish receipt verification failed.',
+          });
+        }
+      }
+
+      const updated = await dbStore.updateTender(id, {
         status: 'PUBLISHED',
         blockchainTxHash: blockchainTxHash || tender.blockchainTxHash,
       });
 
-      dbStore.createAuditLog({
+      if (blockchainTxHash) {
+        await blockchainSyncService.recordConfirmedTransaction({
+          txHash: blockchainTxHash,
+          contractName: 'TenderManagement',
+          contractAddress: getDeployedContractAddress('TenderManagement') || '0x0000000000000000000000000000000000000000',
+          methodName: 'publishTender',
+          isSimulated,
+          entityType: 'Tender',
+          entityId: id,
+        });
+      }
+
+      await dbStore.createAuditLog({
         userId: req.user!.id,
         userRole: req.user!.role,
         action: 'TENDER_PUBLISHED',
@@ -161,7 +251,16 @@ export class TenderController {
       return res.json({
         success: true,
         message: 'Tender published to public transparency portal.',
-        data: updated,
+        data: updated
+          ? {
+              ...updated,
+              estimatedBudgetPaise: updated.estimatedBudgetPaise.toString(),
+              estimatedBudgetFormatted: formatPaiseToINR(updated.estimatedBudgetPaise),
+              onChainTenderId: updated.onChainTenderId !== undefined && updated.onChainTenderId !== null
+                ? updated.onChainTenderId.toString()
+                : undefined,
+            }
+          : updated,
       });
     } catch (err) {
       next(err);
@@ -171,12 +270,21 @@ export class TenderController {
   static async closeTender(req: Request, res: Response, next: NextFunction) {
     try {
       const { id } = req.params;
-      const updated = dbStore.updateTender(id, { status: 'EVALUATION' });
+      const updated = await dbStore.updateTender(id, { status: 'EVALUATION' });
 
       return res.json({
         success: true,
         message: 'Bidding window closed. Tender transitioned to EVALUATION phase.',
-        data: updated,
+        data: updated
+          ? {
+              ...updated,
+              estimatedBudgetPaise: updated.estimatedBudgetPaise.toString(),
+              estimatedBudgetFormatted: formatPaiseToINR(updated.estimatedBudgetPaise),
+              onChainTenderId: updated.onChainTenderId !== undefined && updated.onChainTenderId !== null
+                ? updated.onChainTenderId.toString()
+                : undefined,
+            }
+          : updated,
       });
     } catch (err) {
       next(err);

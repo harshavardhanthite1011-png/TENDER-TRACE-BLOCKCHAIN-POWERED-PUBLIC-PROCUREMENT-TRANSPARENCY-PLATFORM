@@ -41,6 +41,7 @@ contract MilestoneManagement is AccessControl, ReentrancyGuard {
     }
 
     uint256 private _milestoneIdCounter;
+    address public fundManagementContract;
     mapping(uint256 => Milestone) private _milestones;
     // projectId => array of milestone IDs
     mapping(uint256 => uint256[]) private _projectMilestones;
@@ -51,13 +52,40 @@ contract MilestoneManagement is AccessControl, ReentrancyGuard {
     event MilestoneApproved(uint256 indexed milestoneId, address indexed officer, uint256 timestamp);
     event MilestoneRejected(uint256 indexed milestoneId, address indexed officer, string reason, uint256 timestamp);
     event MilestoneSettled(uint256 indexed milestoneId, uint256 timestamp);
+    event FundManagementUpdated(address indexed oldContract, address indexed newContract);
 
     constructor(address rootAdmin) {
         require(rootAdmin != address(0), "Invalid admin");
         _grantRole(DEFAULT_ADMIN_ROLE, rootAdmin);
         _grantRole(ADMIN_ROLE, rootAdmin);
-        _grantRole(DEPARTMENT_OFFICER_ROLE, rootAdmin);
-        _grantRole(ENGINEER_ROLE, rootAdmin);
+    }
+
+    function setFundManagementContract(address _fundManagement) external onlyRole(ADMIN_ROLE) {
+        require(_fundManagement != address(0), "Invalid FundManagement address");
+        require(_fundManagement.code.length > 0, "FundManagement target must be a contract");
+        if (fundManagementContract == _fundManagement) {
+            return; // Idempotent for repeated identical wiring
+        }
+        require(fundManagementContract == address(0), "FundManagement link is locked once configured");
+        emit FundManagementUpdated(fundManagementContract, _fundManagement);
+        fundManagementContract = _fundManagement;
+    }
+
+    /**
+     * @notice Enforces strict role separation between ADMIN, ENGINEERS, and DEPARTMENT_OFFICERS.
+     * Prevents a single wallet from holding conflicting governance, inspection, or approval roles.
+     */
+    function grantRole(bytes32 role, address account) public override onlyRole(getRoleAdmin(role)) {
+        if (role == ENGINEER_ROLE) {
+            require(!hasRole(DEPARTMENT_OFFICER_ROLE, account), "Role separation: account holds DEPARTMENT_OFFICER_ROLE");
+            require(!hasRole(ADMIN_ROLE, account) && !hasRole(DEFAULT_ADMIN_ROLE, account), "Role separation: ADMIN cannot hold ENGINEER_ROLE");
+        } else if (role == DEPARTMENT_OFFICER_ROLE) {
+            require(!hasRole(ENGINEER_ROLE, account), "Role separation: account holds ENGINEER_ROLE");
+            require(!hasRole(ADMIN_ROLE, account) && !hasRole(DEFAULT_ADMIN_ROLE, account), "Role separation: ADMIN cannot hold DEPARTMENT_OFFICER_ROLE");
+        } else if (role == ADMIN_ROLE || role == DEFAULT_ADMIN_ROLE) {
+            require(!hasRole(ENGINEER_ROLE, account) && !hasRole(DEPARTMENT_OFFICER_ROLE, account), "Role separation: operational role cannot hold ADMIN_ROLE");
+        }
+        super.grantRole(role, account);
     }
 
     function createMilestone(
@@ -104,7 +132,7 @@ contract MilestoneManagement is AccessControl, ReentrancyGuard {
     ) external nonReentrant {
         Milestone storage m = _milestones[milestoneId];
         require(m.id != 0, "Milestone does not exist");
-        require(msg.sender == m.contractor || hasRole(ADMIN_ROLE, msg.sender), "Only assigned contractor can submit evidence");
+        require(msg.sender == m.contractor, "Only assigned contractor can submit evidence");
         require(m.state == MilestoneState.PENDING || m.state == MilestoneState.INSPECTED_FAILED, "Invalid state for submission");
         require(evidenceHash != bytes32(0), "Invalid evidence hash");
 
@@ -123,6 +151,8 @@ contract MilestoneManagement is AccessControl, ReentrancyGuard {
         Milestone storage m = _milestones[milestoneId];
         require(m.id != 0, "Milestone does not exist");
         require(m.state == MilestoneState.SUBMITTED, "Milestone must be SUBMITTED for inspection");
+        require(msg.sender != m.contractor, "Contractor cannot verify own milestone");
+        require(!hasRole(DEPARTMENT_OFFICER_ROLE, msg.sender), "Department officer cannot inspect milestone");
 
         m.verifiedEngineer = msg.sender;
         m.inspectedAt = block.timestamp;
@@ -141,6 +171,9 @@ contract MilestoneManagement is AccessControl, ReentrancyGuard {
         Milestone storage m = _milestones[milestoneId];
         require(m.id != 0, "Milestone does not exist");
         require(m.state == MilestoneState.INSPECTED_PASSED, "Must be inspected and PASSED by engineer first");
+        require(msg.sender != m.verifiedEngineer, "Inspecting engineer cannot approve same milestone");
+        require(msg.sender != m.contractor, "Contractor cannot approve own milestone");
+        require(!hasRole(ENGINEER_ROLE, msg.sender), "Engineer role cannot perform officer approval");
 
         m.approvedOfficer = msg.sender;
         m.approvedAt = block.timestamp;
@@ -153,6 +186,9 @@ contract MilestoneManagement is AccessControl, ReentrancyGuard {
         Milestone storage m = _milestones[milestoneId];
         require(m.id != 0, "Milestone does not exist");
         require(m.state == MilestoneState.SUBMITTED || m.state == MilestoneState.INSPECTED_PASSED, "Invalid state for rejection");
+        require(msg.sender != m.verifiedEngineer, "Inspecting engineer cannot reject own verification");
+        require(msg.sender != m.contractor, "Contractor cannot reject own milestone");
+        require(!hasRole(ENGINEER_ROLE, msg.sender), "Engineer role cannot reject officer milestone");
 
         m.state = MilestoneState.REJECTED;
         m.inspectionRemarks = reason;
@@ -160,7 +196,11 @@ contract MilestoneManagement is AccessControl, ReentrancyGuard {
         emit MilestoneRejected(milestoneId, msg.sender, reason, block.timestamp);
     }
 
-    function markMilestoneSettled(uint256 milestoneId) external onlyRole(ADMIN_ROLE) {
+    function markMilestoneSettled(uint256 milestoneId) external {
+        require(
+            fundManagementContract != address(0) && msg.sender == fundManagementContract,
+            "Only authorized FundManagement contract can settle"
+        );
         Milestone storage m = _milestones[milestoneId];
         require(m.id != 0, "Milestone does not exist");
         require(m.state == MilestoneState.APPROVED, "Milestone must be APPROVED first");

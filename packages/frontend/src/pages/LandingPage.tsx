@@ -11,10 +11,10 @@ import {
   Layers,
   CheckCircle,
   Building2,
-  ExternalLink,
 } from 'lucide-react';
 
 export const LandingPage: React.FC = () => {
+  const [featuredProjectId, setFeaturedProjectId] = useState<string>('prj-pwd-042');
   const [overview, setOverview] = useState<any>({
     totalTenders: 2,
     activeTenders: 1,
@@ -34,6 +34,16 @@ export const LandingPage: React.FC = () => {
         }
       })
       .catch((err) => console.log('Using initial stats:', err));
+
+    api
+      .get('/projects')
+      .then((res) => {
+        if (res.data.success && Array.isArray(res.data.data) && res.data.data.length > 0) {
+          const roadProj = res.data.data.find((p: any) => p.projectCode === 'PRJ/2026/PWD/042') || res.data.data[0];
+          if (roadProj?.id) setFeaturedProjectId(roadProj.id);
+        }
+      })
+      .catch(() => {});
   }, []);
 
   return (
@@ -50,7 +60,7 @@ export const LandingPage: React.FC = () => {
 
           <h1 className="text-4xl sm:text-6xl font-extrabold tracking-tight max-w-4xl mx-auto leading-tight">
             Every Tender. Every Milestone.{' '}
-            <span className="text-transparent bg-clip-text bg-gradient-to-r from-accent-400 to-teal-200">
+            <span className="hero-gradient-text font-extrabold">
               Every Rupee.
             </span>{' '}
             Traceable.
@@ -214,7 +224,7 @@ export const LandingPage: React.FC = () => {
 
               <div className="flex items-center space-x-3">
                 <Link
-                  to="/projects/prj-pwd-042"
+                  to={`/projects/${featuredProjectId}`}
                   className="px-5 py-2.5 rounded-xl text-xs font-semibold bg-brand-800 hover:bg-brand-900 text-white shadow-sm flex items-center space-x-1.5 transition-colors"
                 >
                   <span>Inspect Project Milestones</span>

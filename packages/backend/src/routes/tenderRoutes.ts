@@ -2,34 +2,41 @@ import { Router } from 'express';
 import { TenderController } from '../controllers/tenderController';
 import { BidController } from '../controllers/bidController';
 import { authenticateJWT, optionalAuth } from '../middleware/auth';
-import { requireRoles } from '../middleware/rbac';
+import { requireRoles, blockSimulationInProduction, requireVerifiedWallet } from '../middleware/rbac';
 import { UserRole } from '@tendertrace/shared';
 
 const router = Router();
 
-// Publicly viewable tender listings
+// Publicly viewable tender listings & registered contractors lookup
 router.get('/', optionalAuth, TenderController.listTenders);
+router.get('/contractors', authenticateJWT, BidController.listContractors);
 router.get('/:id', optionalAuth, TenderController.getTenderById);
 
 // Government Officer actions
 router.post(
   '/',
   authenticateJWT,
-  requireRoles(UserRole.GOVERNMENT_ADMIN, UserRole.DEPARTMENT_OFFICER),
+  blockSimulationInProduction,
+  requireVerifiedWallet,
+  requireRoles(UserRole.DEPARTMENT_OFFICER),
   TenderController.createTender
 );
 
 router.post(
   '/:id/publish',
   authenticateJWT,
-  requireRoles(UserRole.GOVERNMENT_ADMIN, UserRole.DEPARTMENT_OFFICER),
+  blockSimulationInProduction,
+  requireVerifiedWallet,
+  requireRoles(UserRole.DEPARTMENT_OFFICER),
   TenderController.publishTender
 );
 
 router.post(
   '/:id/close',
   authenticateJWT,
-  requireRoles(UserRole.GOVERNMENT_ADMIN, UserRole.DEPARTMENT_OFFICER),
+  blockSimulationInProduction,
+  requireVerifiedWallet,
+  requireRoles(UserRole.DEPARTMENT_OFFICER),
   TenderController.closeTender
 );
 
@@ -37,6 +44,8 @@ router.post(
 router.post(
   '/:id/bids/commit',
   authenticateJWT,
+  blockSimulationInProduction,
+  requireVerifiedWallet,
   requireRoles(UserRole.CONTRACTOR),
   BidController.submitCommitment
 );
@@ -44,6 +53,8 @@ router.post(
 router.post(
   '/:id/bids/reveal',
   authenticateJWT,
+  blockSimulationInProduction,
+  requireVerifiedWallet,
   requireRoles(UserRole.CONTRACTOR),
   BidController.revealBid
 );
@@ -57,7 +68,9 @@ router.get(
 router.post(
   '/:id/award',
   authenticateJWT,
-  requireRoles(UserRole.GOVERNMENT_ADMIN, UserRole.DEPARTMENT_OFFICER),
+  blockSimulationInProduction,
+  requireVerifiedWallet,
+  requireRoles(UserRole.DEPARTMENT_OFFICER),
   BidController.awardTender
 );
 

@@ -11,14 +11,14 @@
 ## 2. Financial & Data Integrity
 - [x] All financial values stored as 64-bit integer paise (1 INR = 100 paise)
 - [x] Zero floating-point arithmetic used anywhere in backend or smart contracts
-- [x] Multi-approval requirements enforced for critical financial milestones (Engineer Inspection ➔ Officer Approval ➔ Finance Approval)
+- [x] Multi-approval requirements enforced for critical financial milestones (Engineer Inspection ➔ Officer Approval ➔ Dual Distinct Finance Approval)
 - [x] External payment references (NEFT/RTGS/UTR) verified and marked explicitly
 - [x] Simulated payments visibly flagged (`isSimulated = true`)
 - [x] Budget overrun prevention: smart contracts strictly revert if requested disbursement exceeds allocated project budget
 
 ## 3. Smart Contract Security
 - [x] OpenZeppelin battle-tested contracts used for AccessControl, ReentrancyGuard, and Pausability
-- [x] Sealed-bid commitment scheme prevents front-running and bid leakage before deadline (`keccak256(amount, nonce, sender)`)
+- [x] Sealed-bid V2 domain-bound commitment scheme prevents front-running, cross-chain, and cross-contract replay (`keccak256(TENDERTRACE_BID_V2, chainId, contract, tenderId, bidder, amount, nonce)`)
 - [x] Checks-Effects-Interactions pattern followed rigorously
 - [x] Zero arbitrary external calls to untrusted addresses
 - [x] No native token or arbitrary mintable cryptocurrency logic (Sepolia ETH used strictly for gas)

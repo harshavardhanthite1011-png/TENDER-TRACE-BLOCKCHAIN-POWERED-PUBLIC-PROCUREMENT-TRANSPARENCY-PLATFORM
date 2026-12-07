@@ -1,11 +1,26 @@
 import { HardhatUserConfig } from "hardhat/config";
 import "@nomicfoundation/hardhat-toolbox";
 import * as dotenv from "dotenv";
+import * as dns from "dns";
+import * as path from "path";
 
-dotenv.config({ path: "../../.env" });
+// Prefer IPv4 DNS ordering to avoid Node undici 10s IPv6 connect timeouts against Sepolia RPC endpoints
+dns.setDefaultResultOrder("ipv4first");
 
-const SEPOLIA_RPC_URL = process.env.SEPOLIA_RPC_URL || "https://eth-sepolia.g.alchemy.com/v2/demo";
-const DEPLOYER_PRIVATE_KEY = process.env.DEPLOYER_PRIVATE_KEY ? [process.env.DEPLOYER_PRIVATE_KEY] : [];
+// Load environment variables from repository root (.env) and local package directory (.env)
+dotenv.config({ path: path.resolve(__dirname, "../../.env") });
+dotenv.config({ path: path.resolve(__dirname, ".env") });
+
+// Sanitize RPC URL: trim whitespace and remove potential bounding quotes
+const rawRpcUrl = (process.env.SEPOLIA_RPC_URL || "").trim().replace(/^["']|["']$/g, "");
+const SEPOLIA_RPC_URL = rawRpcUrl || "https://eth-sepolia.g.alchemy.com/v2/demo";
+
+// Sanitize deployer private key: trim, normalize 0x prefix, and validate 64-char hex length
+const rawPrivateKey = process.env.DEPLOYER_PRIVATE_KEY?.trim() || "";
+const formattedPrivateKey = rawPrivateKey.length >= 64
+  ? (rawPrivateKey.startsWith("0x") ? rawPrivateKey : `0x${rawPrivateKey}`)
+  : null;
+const DEPLOYER_PRIVATE_KEYS = formattedPrivateKey ? [formattedPrivateKey] : [];
 
 const config: HardhatUserConfig = {
   solidity: {
@@ -28,8 +43,9 @@ const config: HardhatUserConfig = {
     },
     sepolia: {
       url: SEPOLIA_RPC_URL,
-      accounts: DEPLOYER_PRIVATE_KEY,
+      accounts: DEPLOYER_PRIVATE_KEYS,
       chainId: 11155111,
+      timeout: 60000,
     },
   },
   paths: {

@@ -10,7 +10,7 @@ export class AuthController {
   static async login(req: Request, res: Response, next: NextFunction) {
     try {
       const { email, password } = req.body;
-      const user = dbStore.findUserByEmail(email);
+      const user = await dbStore.findUserByEmail(email);
 
       if (!user) {
         return res.status(401).json({
@@ -41,7 +41,7 @@ export class AuthController {
         expiresIn: config.jwt.refreshExpiry as any,
       });
 
-      dbStore.createAuditLog({
+      await dbStore.createAuditLog({
         userId: user.id,
         userRole: user.role,
         action: 'USER_LOGIN',
@@ -61,6 +61,7 @@ export class AuthController {
             fullName: user.fullName,
             role: user.role,
             walletAddress: user.walletAddress,
+            walletVerified: Boolean(user.walletVerified),
             departmentId: user.departmentId,
             contractorId: user.contractorId,
           },
@@ -79,7 +80,15 @@ export class AuthController {
     try {
       const { email, password, fullName, phoneNumber, role, walletAddress } = req.body;
 
-      const existing = dbStore.findUserByEmail(email);
+      const requestedRole = role ? String(role).trim() : UserRole.PUBLIC;
+      if (requestedRole !== UserRole.PUBLIC && requestedRole !== UserRole.CONTRACTOR) {
+        return res.status(403).json({
+          success: false,
+          error: `Public self-registration is restricted to PUBLIC and CONTRACTOR roles. '${requestedRole}' cannot be self-assigned.`,
+        });
+      }
+
+      const existing = await dbStore.findUserByEmail(email);
       if (existing) {
         return res.status(409).json({
           success: false,
@@ -87,17 +96,17 @@ export class AuthController {
         });
       }
 
-      // Prohibit self-granting GOVERNMENT_ADMIN
-      const userRole = role === UserRole.GOVERNMENT_ADMIN ? UserRole.PUBLIC : (role || UserRole.PUBLIC);
       const passwordHash = await bcrypt.hash(password, 10);
 
-      const newUser = dbStore.createUser({
+      // walletVerified stays false until proven via cryptographic signature on /auth/link-wallet
+      const newUser = await dbStore.createUser({
         email,
         passwordHash,
         fullName,
         phoneNumber,
-        role: userRole,
+        role: requestedRole,
         walletAddress: walletAddress ? ethers.getAddress(walletAddress) : undefined,
+        walletVerified: false,
       });
 
       return res.status(201).json({
@@ -109,6 +118,7 @@ export class AuthController {
           fullName: newUser.fullName,
           role: newUser.role,
           walletAddress: newUser.walletAddress,
+          walletVerified: Boolean(newUser.walletVerified),
         },
       });
     } catch (err) {
@@ -138,7 +148,7 @@ export class AuthController {
       }
 
       const checksumAddress = ethers.getAddress(walletAddress);
-      const existingUser = dbStore.findUserByWallet(checksumAddress);
+      const existingUser = await dbStore.findUserByWallet(checksumAddress);
       if (existingUser && existingUser.id !== userId) {
         return res.status(409).json({
           success: false,
@@ -146,15 +156,18 @@ export class AuthController {
         });
       }
 
-      const updated = dbStore.updateUser(userId, { walletAddress: checksumAddress });
+      const updated = await dbStore.updateUser(userId, {
+        walletAddress: checksumAddress,
+        walletVerified: true,
+      });
 
-      dbStore.createAuditLog({
+      await dbStore.createAuditLog({
         userId,
         userRole: req.user!.role,
         action: 'WALLET_LINKED',
         resourceType: 'User',
         resourceId: userId,
-        details: { walletAddress: checksumAddress },
+        details: { walletAddress: checksumAddress, walletVerified: true },
         ipAddress: req.ip,
       });
 
@@ -164,6 +177,84 @@ export class AuthController {
         data: {
           id: updated.id,
           walletAddress: updated.walletAddress,
+          walletVerified: Boolean(updated.walletVerified),
+        },
+      });
+    } catch (err) {
+      next(err);
+    }
+  }
+
+  /**
+   * Administrator-only operational role assignment enforcing smart-contract separation rules:
+   * - Operational roles require a verified linked wallet.
+   * - Contractors and GOVERNMENT_ADMIN accounts cannot hold operational roles simultaneously.
+   */
+  static async assignRole(req: Request, res: Response, next: NextFunction) {
+    try {
+      const { userId, role } = req.body;
+      const assignableRoles = new Set<string>([
+        UserRole.DEPARTMENT_OFFICER,
+        UserRole.ENGINEER,
+        UserRole.FINANCE_OFFICER,
+        UserRole.AUDITOR,
+        UserRole.PUBLIC,
+      ]);
+
+      if (!assignableRoles.has(role)) {
+        return res.status(400).json({
+          success: false,
+          error: `Role '${role}' cannot be assigned via this operational provisioning endpoint.`,
+        });
+      }
+
+      const targetUser = await dbStore.findUserById(userId);
+      if (!targetUser) {
+        return res.status(404).json({ success: false, error: 'Target user not found.' });
+      }
+
+      if (targetUser.role === UserRole.GOVERNMENT_ADMIN) {
+        return res.status(409).json({
+          success: false,
+          error: 'Role separation violation: root GOVERNMENT_ADMIN cannot be assigned operational roles.',
+        });
+      }
+
+      if (targetUser.contractorId || targetUser.role === UserRole.CONTRACTOR) {
+        return res.status(409).json({
+          success: false,
+          error: 'Role separation violation: CONTRACTOR account cannot hold government operational roles.',
+        });
+      }
+
+      if (role !== UserRole.PUBLIC && (!targetUser.walletAddress || !targetUser.walletVerified)) {
+        return res.status(400).json({
+          success: false,
+          error: 'User must link and cryptographically verify their Ethereum wallet before receiving an operational role.',
+        });
+      }
+
+      const updated = await dbStore.updateUser(userId, { role });
+
+      await dbStore.createAuditLog({
+        userId: req.user!.id,
+        userRole: req.user!.role,
+        action: 'ROLE_ASSIGNED',
+        resourceType: 'User',
+        resourceId: userId,
+        details: { previousRole: targetUser.role, assignedRole: role, walletAddress: targetUser.walletAddress },
+        ipAddress: req.ip,
+      });
+
+      return res.json({
+        success: true,
+        message: `Role '${role}' assigned to ${targetUser.email}.`,
+        data: {
+          id: updated.id,
+          email: updated.email,
+          role: updated.role,
+          walletAddress: updated.walletAddress,
+          walletVerified: Boolean(updated.walletVerified),
         },
       });
     } catch (err) {
@@ -173,7 +264,7 @@ export class AuthController {
 
   static async getMe(req: Request, res: Response, next: NextFunction) {
     try {
-      const user = dbStore.findUserById(req.user!.id);
+      const user = await dbStore.findUserById(req.user!.id);
       if (!user) {
         return res.status(404).json({ success: false, error: 'User not found.' });
       }
@@ -186,6 +277,7 @@ export class AuthController {
           fullName: user.fullName,
           role: user.role,
           walletAddress: user.walletAddress,
+          walletVerified: Boolean(user.walletVerified),
           departmentId: user.departmentId,
           contractorId: user.contractorId,
         },
@@ -195,7 +287,7 @@ export class AuthController {
     }
   }
 
-  static async refreshToken(req: Request, res: Response, next: NextFunction) {
+  static async refreshToken(req: Request, res: Response, _next: NextFunction) {
     try {
       const { refreshToken } = req.body;
       if (!refreshToken) {
@@ -203,7 +295,7 @@ export class AuthController {
       }
 
       const decoded = jwt.verify(refreshToken, config.jwt.refreshSecret) as any;
-      const user = dbStore.findUserById(decoded.id);
+      const user = await dbStore.findUserById(decoded.id);
 
       if (!user || !user.isActive) {
         return res.status(401).json({ success: false, error: 'Invalid refresh token.' });

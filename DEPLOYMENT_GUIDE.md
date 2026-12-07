@@ -68,15 +68,17 @@ MAX_FILE_SIZE_MB=10
 
 ---
 
-## 4. Sepolia Testnet Deployment
+## 4. Sepolia Testnet Deployment (Pre-Deployment Safe Recovery Flow)
 
-1. Ensure `SEPOLIA_RPC_URL` and `DEPLOYER_PRIVATE_KEY` are populated with funded testnet ETH for gas.
-2. Run deployment:
+> Note: The local verification environment runs exclusively on Hardhat Local (`chainId 31337`). Sepolia remains undeployed until explicitly authorized.
+
+1. Ensure `SEPOLIA_RPC_URL` and 5 distinct role-holder addresses (`ROOT_ADMIN_ADDRESS`, `DEPARTMENT_OFFICER_ADDRESS`, `ENGINEER_ADDRESS`, `FINANCE_OFFICER_ADDRESS`, `FINANCE_APPROVER_2_ADDRESS`) plus a funded testnet `DEPLOYER_PRIVATE_KEY` are configured in `.env`.
+2. Run read-only preflight validation and gas estimation first:
+   ```bash
+   npm run contracts:preflight:sepolia
+   ```
+3. Run checkpointed deployment:
    ```bash
    npm run contracts:deploy:sepolia
    ```
-3. Copy deployed contract addresses into `.env` and `packages/frontend/src/config/contracts.ts`.
-4. Verify contracts on Etherscan:
-   ```bash
-   npm run contracts:verify:sepolia
-   ```
+4. Exported deployment artifacts and ABIs are written automatically to `packages/backend/src/config/contractsDeployment.json` and `packages/frontend/src/config/contractsDeployment.json`.

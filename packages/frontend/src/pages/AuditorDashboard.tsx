@@ -1,16 +1,9 @@
 import React, { useEffect, useState } from 'react';
 import { api } from '../api/client';
 import { useAuth } from '../context/AuthContext';
-import { StatusBadge } from '../components/StatusBadge';
-import { BlockchainTxBadge } from '../components/BlockchainTxBadge';
 import {
   ShieldAlert,
   Download,
-  AlertTriangle,
-  TrendingDown,
-  Building2,
-  FileSpreadsheet,
-  CheckCircle2,
   Loader2,
 } from 'lucide-react';
 
@@ -88,7 +81,12 @@ export const AuditorDashboard: React.FC = () => {
         </div>
 
         {/* Forensic Overview Stats */}
-        {overview && (
+        {loading ? (
+          <div className="bg-white p-10 rounded-2xl border border-slate-200 shadow-sm flex justify-center items-center text-slate-400 text-xs space-x-2">
+            <Loader2 className="w-5 h-5 animate-spin text-brand-700" />
+            <span>Loading forensic telemetry and audit logs...</span>
+          </div>
+        ) : overview && (
           <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
             <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
               <div className="text-xs text-slate-500 font-medium">Total Sanctioned Commitments</div>

@@ -16,11 +16,11 @@
 
 ## 2. Tenders
 - `GET /api/v1/tenders` - List tenders (supports search, department, category, status filters, pagination)
+- `GET /api/v1/tenders/contractors` - List verified registered contractors (authenticated)
 - `GET /api/v1/tenders/:id` - Detailed tender view
-- `POST /api/v1/tenders` - Create tender (Gov Admin / Dept Officer)
-- `PUT /api/v1/tenders/:id` - Update tender details (Permitted fields prior to publication)
-- `POST /api/v1/tenders/:id/publish` - Publish tender (Commits on-chain)
-- `POST /api/v1/tenders/:id/close` - Close tender bidding window
+- `POST /api/v1/tenders` - Create tender (Department Officer only)
+- `POST /api/v1/tenders/:id/publish` - Publish tender (Department Officer only, commits on-chain)
+- `POST /api/v1/tenders/:id/close` - Close tender bidding window (Department Officer only)
 
 ---
 
@@ -35,19 +35,21 @@
 ## 4. Projects & Milestones
 - `GET /api/v1/projects` - List projects
 - `GET /api/v1/projects/:id` - Detailed project view with milestones and expenditure breakdown
-- `POST /api/v1/projects/:id/milestones` - Configure project milestones
+- `POST /api/v1/projects/:id/allocate-budget` - Authorize project budget in `FundManagement` (Government Admin only)
+- `POST /api/v1/projects/:id/milestones` - Configure project milestones (Department Officer only)
 - `POST /api/v1/milestones/:id/evidence` - Contractor submits milestone progress evidence (photos, documents, SHA-256 hash)
-- `POST /api/v1/milestones/:id/inspect` - Engineer submits inspection report and verify/reject determination
-- `POST /api/v1/milestones/:id/approve` - Department Officer signs off on inspected milestone
+- `POST /api/v1/milestones/:id/inspect` - Engineer submits inspection report and verify/reject determination (Engineer only)
+- `POST /api/v1/milestones/:id/approve` - Department Officer signs off on inspected milestone (Department Officer only)
+- `POST /api/v1/milestones/:id/reject` - Department Officer rejects milestone deliverable (Department Officer only)
 
 ---
 
 ## 5. Fund Management & Payments
 - `GET /api/v1/payments` - List payment records
-- `POST /api/v1/payments/request` - Contractor or Department Officer requests payment against approved milestone
-- `POST /api/v1/payments/:id/approve` - Authorized Finance Officer approves payment
+- `POST /api/v1/payments/request` - Contractor or Department Officer requests payment against approved milestone (requires Admin budget allocation)
+- `POST /api/v1/payments/:id/approve` - Authorized Finance Officer approves payment (2 distinct Finance Officers required: `PARTIALLY_APPROVED` ➔ `APPROVED`)
 - `POST /api/v1/payments/:id/settle` - Record external bank settlement confirmation (UTR/NEFT reference, marked as SETTLED or simulated)
-- `GET /api/v1/projects/:id/financial-summary` - Budget allocation, requested, approved, and settled totals
+- `GET /api/v1/payments/projects/:id/summary` - Budget allocation, requested, approved, and settled totals
 
 ---
 
@@ -58,4 +60,5 @@
 - `GET /api/v1/public/verify-transaction/:txHash` - Verify blockchain transaction on Sepolia / Hardhat
 - `POST /api/v1/public/complaints` - Citizen complaint submission against project
 - `GET /api/v1/audits/suspicious-activity` - Anomaly detection alerts for Auditors
-- `GET /api/v1/audits/reports/export` - Export formal audit report in JSON / CSV
+- `GET /api/v1/audits/logs` - Immutable audit trail logs (Auditor / Government Admin)
+- `GET /api/v1/audits/report/export` - Export formal audit report in JSON

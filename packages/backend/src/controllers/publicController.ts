@@ -4,11 +4,11 @@ import { formatPaiseToINR } from '@tendertrace/shared';
 import { blockchainSyncService } from '../services/blockchainSyncService';
 
 export class PublicController {
-  static async getPlatformOverview(req: Request, res: Response, next: NextFunction) {
+  static async getPlatformOverview(_req: Request, res: Response, next: NextFunction) {
     try {
-      const tenders = dbStore.getTenders();
-      const projects = dbStore.getProjects();
-      const payments = dbStore.getPayments();
+      const tenders = await dbStore.getTenders();
+      const projects = await dbStore.getProjects();
+      const payments = await dbStore.getPayments();
 
       let totalPublicBudgetPaise = 0n;
       let totalSettledPaise = 0n;
@@ -25,7 +25,7 @@ export class PublicController {
 
       const activeTendersCount = tenders.filter((t) => t.status === 'PUBLISHED').length;
       const awardedTendersCount = tenders.filter((t) => t.status === 'AWARDED').length;
-      const completedMilestonesCount = dbStore.data.milestones.filter((m) => m.status === 'SETTLED').length;
+      const completedMilestonesCount = await dbStore.getMilestonesCountSettled();
 
       return res.json({
         success: true,
@@ -49,15 +49,16 @@ export class PublicController {
   static async listPublicTenders(req: Request, res: Response, next: NextFunction) {
     try {
       const { category, search, status } = req.query as any;
-      const tenders = dbStore.getTenders({ category, search, status });
+      const tenders = await dbStore.getTenders({ category, search, status });
+      const departments = await dbStore.getDepartments();
 
-      const sanitized = tenders.map((t) => ({
+      const sanitized = tenders.map((t: any) => ({
         id: t.id,
         tenderNumber: t.tenderNumber,
         title: t.title,
         description: t.description,
         departmentId: t.departmentId,
-        departmentName: dbStore.data.departments.find((d) => d.id === t.departmentId)?.name || 'Government Dept',
+        departmentName: t.department?.name || departments.find((d: any) => d.id === t.departmentId)?.name || 'Government Dept',
         estimatedBudgetPaise: t.estimatedBudgetPaise.toString(),
         estimatedBudgetFormatted: formatPaiseToINR(t.estimatedBudgetPaise),
         category: t.category,
@@ -81,7 +82,7 @@ export class PublicController {
   static async getPublicProjectDetails(req: Request, res: Response, next: NextFunction) {
     try {
       const { id } = req.params;
-      const project = dbStore.getProjectById(id);
+      const project = await dbStore.getProjectById(id);
 
       if (!project) {
         return res.status(404).json({ success: false, error: 'Project not found.' });
@@ -146,7 +147,10 @@ export class PublicController {
       const { txHash } = req.params;
       const verification = await blockchainSyncService.verifyTransaction(txHash);
 
-      const explorerUrl = `https://sepolia.etherscan.io/tx/${txHash}`;
+      // Sepolia is the sole application blockchain network; only emit Etherscan link for real confirmed non-simulated txs
+      const explorerUrl = (!verification.isSimulated && verification.isValid && verification.status === 'CONFIRMED')
+        ? `https://sepolia.etherscan.io/tx/${txHash}`
+        : null;
 
       return res.json({
         success: true,
@@ -173,7 +177,7 @@ export class PublicController {
         });
       }
 
-      const complaint = dbStore.createComplaint({
+      const complaint = await dbStore.createComplaint({
         projectId,
         citizenName: citizenName || 'Anonymous Citizen',
         contactEmail: contactEmail || '',

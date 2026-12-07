@@ -1,24 +1,33 @@
 import React, { useEffect, useState } from 'react';
 import { api } from '../api/client';
 import { useAuth } from '../context/AuthContext';
+import { useWeb3 } from '../context/Web3Context';
 import { StatusBadge } from '../components/StatusBadge';
-import { BlockchainTxBadge } from '../components/BlockchainTxBadge';
 import { Modal } from '../components/Modal';
+import { TransactionModal, TxStepStatus } from '../components/TransactionModal';
+import { resolveOnChainId } from '@tendertrace/shared';
 import {
   FileCheck2,
   CheckCircle2,
   XCircle,
-  MapPin,
-  Calendar,
-  Layers,
-  AlertTriangle,
   Loader2,
 } from 'lucide-react';
 
 export const EngineerDashboard: React.FC = () => {
   const { user } = useAuth();
-  const [project, setProject] = useState<any>(null);
+  const { isConnected, isSepolia, getContract, checkContractDeployed } = useWeb3();
+  const [projects, setProjects] = useState<any[]>([]);
+  const [selectedProjectId, setSelectedProjectId] = useState<string>('');
   const [loading, setLoading] = useState(true);
+
+  // Transaction execution modal state
+  const [txModalOpen, setTxModalOpen] = useState(false);
+  const [txStatus, setTxStatus] = useState<TxStepStatus>('IDLE');
+  const [txTitle, setTxTitle] = useState('Verify Milestone On-Chain');
+  const [txHash, setTxHash] = useState<string | null>(null);
+  const [txBlock, setTxBlock] = useState<number | null>(null);
+  const [txGas, setTxGas] = useState<string | null>(null);
+  const [txError, setTxError] = useState<string | null>(null);
 
   // Inspection modal
   const [inspectModalOpen, setInspectModalOpen] = useState(false);
@@ -34,16 +43,29 @@ export const EngineerDashboard: React.FC = () => {
   const fetchProject = async () => {
     setLoading(true);
     try {
-      const res = await api.get('/projects/prj-pwd-042');
-      if (res.data.success) {
-        setProject(res.data.data);
+      const listRes = await api.get('/projects');
+      if (listRes.data.success && Array.isArray(listRes.data.data)) {
+        const detailed = await Promise.all(
+          listRes.data.data.map(async (p: any) => {
+            try {
+              const det = await api.get(`/projects/${p.id}`);
+              return det.data?.success ? det.data.data : p;
+            } catch {
+              return p;
+            }
+          })
+        );
+        setProjects(detailed);
+        setSelectedProjectId((prev) => (prev && detailed.some((d) => d.id === prev) ? prev : detailed[0]?.id || ''));
       }
     } catch (err) {
-      console.error('Failed to load project for engineer:', err);
+      console.error('Failed to load projects for engineer:', err);
     } finally {
       setLoading(false);
     }
   };
+
+  const project = projects.find((p) => p.id === selectedProjectId) || projects[0] || null;
 
   const openInspectModal = (milestone: any) => {
     setSelectedMilestone(milestone);
@@ -57,19 +79,70 @@ export const EngineerDashboard: React.FC = () => {
     if (!selectedMilestone) return;
     setIsSubmitting(true);
 
-    try {
-      await api.post(`/milestones/${selectedMilestone.id}/inspect`, {
-        passed,
-        remarks,
-        blockchainTxHash: '0x' + Array.from({ length: 64 }, () => Math.floor(Math.random() * 16).toString(16)).join(''),
-      });
-      alert(`Inspection recorded: ${passed ? 'PASSED' : 'FAILED'}. Updated on-chain.`);
-      setInspectModalOpen(false);
-      fetchProject();
-    } catch (err: any) {
-      alert(err.response?.data?.error || 'Failed to submit inspection report.');
-    } finally {
+    const numericMilestoneId = resolveOnChainId(
+      selectedMilestone.id,
+      selectedMilestone.onChainMilestoneId
+    );
+
+    let deployedCheck: { deployed: boolean; address: string | null; error?: string } = { deployed: false, address: null };
+    if (isConnected) {
+      deployedCheck = await checkContractDeployed('MilestoneManagement');
+    }
+
+    if (isConnected && deployedCheck.deployed) {
+      setTxTitle('Record Milestone Inspection On-Chain');
+      setTxModalOpen(true);
+      setTxStatus('AWAITING_WALLET_APPROVAL');
+      setTxError(null);
+      setTxHash(null);
+
+      try {
+        const contract = await getContract('MilestoneManagement', true);
+        if (!contract) throw new Error('Could not initialize contract with signer.');
+
+        const tx = await contract.verifyMilestone(numericMilestoneId, passed, remarks);
+        setTxHash(tx.hash);
+        setTxStatus('SUBMITTED');
+
+        const receipt = await tx.wait();
+        if (receipt && receipt.status === 1) {
+          setTxStatus('CONFIRMED');
+          setTxBlock(receipt.blockNumber);
+          setTxGas(receipt.gasUsed?.toString());
+
+          await api.post(`/milestones/${selectedMilestone.id}/inspect`, {
+            passed,
+            remarks,
+            blockchainTxHash: tx.hash,
+            isSimulated: false,
+          });
+          setInspectModalOpen(false);
+          fetchProject();
+        } else {
+          throw new Error('Inspection transaction was reverted on-chain.');
+        }
+      } catch (err: any) {
+        setTxStatus('FAILED');
+        setTxError(err.reason || err.message || 'Inspection transaction failed.');
+      } finally {
+        setIsSubmitting(false);
+      }
+    } else {
       setIsSubmitting(false);
+      const reason = deployedCheck.error
+        ? `${deployedCheck.error}\n\nWould you like to record this inspection in local Demo Simulation mode?`
+        : 'MetaMask wallet is not connected. Would you like to record this inspection in local Demo Simulation mode?';
+
+      if (window.confirm(reason)) {
+        await api.post(`/milestones/${selectedMilestone.id}/inspect`, {
+          passed,
+          remarks,
+          isSimulated: true,
+        });
+        alert(`Inspection recorded: ${passed ? 'PASSED' : 'FAILED'} (Demo mode).`);
+        setInspectModalOpen(false);
+        fetchProject();
+      }
     }
   };
 
@@ -88,9 +161,25 @@ export const EngineerDashboard: React.FC = () => {
             </div>
             <h1 className="text-2xl font-bold text-slate-900">Physical Inspection & Verification Queue</h1>
             <p className="text-xs text-slate-500">
-              Assigned Project: Hinjawadi 4.5km Highway Link Road (PRJ/2026/PWD/042)
+              Assigned Project: {project ? `${project.title} (${project.projectCode})` : 'Loading assigned works...'}
             </p>
           </div>
+          {projects.length > 0 && (
+            <div className="min-w-[260px]">
+              <label className="block text-[10px] font-semibold text-slate-400 uppercase mb-1">Active Project</label>
+              <select
+                value={selectedProjectId}
+                onChange={(e) => setSelectedProjectId(e.target.value)}
+                className="w-full p-2 text-xs bg-slate-50 border border-slate-200 rounded-xl outline-none"
+              >
+                {projects.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.projectCode} — {p.title}
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
         </div>
 
         {/* Milestones Inspection Queue */}
@@ -239,6 +328,18 @@ export const EngineerDashboard: React.FC = () => {
           </div>
         </form>
       </Modal>
+      {/* On-Chain Transaction Feedback Modal */}
+      <TransactionModal
+        isOpen={txModalOpen}
+        onClose={() => setTxModalOpen(false)}
+        status={txStatus}
+        title={txTitle}
+        txHash={txHash}
+        blockNumber={txBlock}
+        gasUsed={txGas}
+        errorMessage={txError}
+        isSepolia={isSepolia}
+      />
     </div>
   );
 };

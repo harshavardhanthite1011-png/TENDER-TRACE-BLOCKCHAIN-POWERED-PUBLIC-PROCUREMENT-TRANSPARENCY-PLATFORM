@@ -4,17 +4,9 @@ import { api } from '../api/client';
 import { StatusBadge } from '../components/StatusBadge';
 import { BlockchainTxBadge } from '../components/BlockchainTxBadge';
 import {
-  Building2,
-  Calendar,
-  CheckCircle2,
-  Clock,
-  ShieldCheck,
-  FileText,
-  CreditCard,
   AlertCircle,
   ArrowLeft,
   Loader2,
-  ExternalLink,
 } from 'lucide-react';
 
 export const PublicProjectDetailPage: React.FC = () => {

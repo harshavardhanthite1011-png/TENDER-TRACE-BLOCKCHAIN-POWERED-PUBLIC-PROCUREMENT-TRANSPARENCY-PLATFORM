@@ -3,10 +3,10 @@ import { dbStore } from '../db/prisma';
 import { auditService } from '../services/auditService';
 
 export class AuditController {
-  static async getSuspiciousActivity(req: Request, res: Response, next: NextFunction) {
+  static async getSuspiciousActivity(_req: Request, res: Response, next: NextFunction) {
     try {
-      const alerts = auditService.getSuspiciousActivityAlerts();
-      const overview = auditService.getAuditorFinancialOverview();
+      const alerts = await auditService.getSuspiciousActivityAlerts();
+      const overview = await auditService.getAuditorFinancialOverview();
 
       return res.json({
         success: true,
@@ -19,9 +19,9 @@ export class AuditController {
     }
   }
 
-  static async getAuditLogs(req: Request, res: Response, next: NextFunction) {
+  static async getAuditLogs(_req: Request, res: Response, next: NextFunction) {
     try {
-      const logs = dbStore.getAuditLogs();
+      const logs = await dbStore.getAuditLogs();
       return res.json({
         success: true,
         count: logs.length,
@@ -34,10 +34,10 @@ export class AuditController {
 
   static async exportAuditReport(req: Request, res: Response, next: NextFunction) {
     try {
-      const overview = auditService.getAuditorFinancialOverview();
-      const alerts = auditService.getSuspiciousActivityAlerts();
-      const projects = dbStore.getProjects();
-      const payments = dbStore.getPayments();
+      const overview = await auditService.getAuditorFinancialOverview();
+      const alerts = await auditService.getSuspiciousActivityAlerts();
+      const projects = await dbStore.getProjects();
+      const payments = await dbStore.getPayments();
 
       const report = {
         generatedAt: new Date().toISOString(),

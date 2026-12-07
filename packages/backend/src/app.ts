@@ -50,7 +50,7 @@ export function createApp(): Express {
   app.use('/uploads', express.static(path.resolve(config.uploads.dir)));
 
   // 6. Health Check
-  app.get('/health', (req, res) => {
+  app.get('/health', (_req, res) => {
     res.json({
       status: 'UP',
       timestamp: new Date().toISOString(),

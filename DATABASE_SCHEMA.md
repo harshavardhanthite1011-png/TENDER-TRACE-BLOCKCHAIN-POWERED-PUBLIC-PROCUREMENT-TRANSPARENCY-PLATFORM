@@ -127,6 +127,9 @@ erDiagram
 - `description`: String
 - `totalBudgetPaise`: BigInt
 - `disbursedAmountPaise`: BigInt (Default: 0)
+- `onChainProjectId`: BigInt? (Unique)
+- `budgetAllocated`: Boolean (Default: false)
+- `budgetAllocationTxHash`: String? (Unique)
 - `status`: Enum (`INITIALIZED`, `IN_PROGRESS`, `UNDER_INSPECTION`, `COMPLETED`, `HALTED`)
 - `startDate`: Timestamp
 - `targetCompletionDate`: Timestamp

@@ -8,6 +8,19 @@
   }
 }
 
+.hero-gradient-text {
+  color: #5eead4;
+}
+
+@supports ((-webkit-background-clip: text) or (background-clip: text)) {
+  .hero-gradient-text {
+    background-image: linear-gradient(to right, #5eead4, #99f6e4, #a7f3d0);
+    -webkit-background-clip: text;
+    background-clip: text;
+    -webkit-text-fill-color: transparent;
+  }
+}
+
 .custom-scrollbar::-webkit-scrollbar {
   width: 6px;
   height: 6px;

@@ -1,25 +1,34 @@
 import React, { useEffect, useState } from 'react';
 import { api } from '../api/client';
 import { useAuth } from '../context/AuthContext';
+import { useWeb3 } from '../context/Web3Context';
 import { StatusBadge } from '../components/StatusBadge';
 import { BlockchainTxBadge } from '../components/BlockchainTxBadge';
 import { Modal } from '../components/Modal';
+import { TransactionModal, TxStepStatus } from '../components/TransactionModal';
+import { resolveOnChainId } from '@tendertrace/shared';
 import {
   CreditCard,
-  CheckCircle2,
-  AlertCircle,
-  Building2,
-  DollarSign,
-  TrendingDown,
-  ShieldCheck,
   Loader2,
 } from 'lucide-react';
 
 export const FinanceDashboard: React.FC = () => {
   const { user } = useAuth();
+  const { isConnected, isSepolia, getContract, checkContractDeployed } = useWeb3();
   const [payments, setPayments] = useState<any[]>([]);
+  const [projects, setProjects] = useState<any[]>([]);
+  const [selectedProjectId, setSelectedProjectId] = useState<string>('');
   const [summary, setSummary] = useState<any>(null);
   const [loading, setLoading] = useState(true);
+
+  // Transaction execution modal state
+  const [txModalOpen, setTxModalOpen] = useState(false);
+  const [txStatus, setTxStatus] = useState<TxStepStatus>('IDLE');
+  const [txTitle, setTxTitle] = useState('Blockchain Treasury Action');
+  const [txHash, setTxHash] = useState<string | null>(null);
+  const [txBlock, setTxBlock] = useState<number | null>(null);
+  const [txGas, setTxGas] = useState<string | null>(null);
+  const [txError, setTxError] = useState<string | null>(null);
 
   // Settlement Modal
   const [settleModalOpen, setSettleModalOpen] = useState(false);
@@ -27,20 +36,103 @@ export const FinanceDashboard: React.FC = () => {
   const [bankReference, setBankReference] = useState('');
   const [isSimulated, setIsSimulated] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [onChainApprovals, setOnChainApprovals] = useState<
+    Record<string, { state: string; approvalCount: number; firstApprover: string; approvedBy: string }>
+  >({});
 
   useEffect(() => {
     fetchData();
   }, []);
 
+  const syncOnChainApprovalStates = async (paymentList: any[]) => {
+    if (!isConnected || paymentList.length === 0) return;
+    try {
+      const deployed = await checkContractDeployed('FundManagement');
+      if (!deployed.deployed) return;
+      const contract = await getContract('FundManagement', false);
+      if (!contract) return;
+
+      const stateLabels: Record<number, string> = {
+        0: 'REQUESTED',
+        1: 'APPROVED',
+        2: 'SETTLED',
+        3: 'REJECTED',
+        4: 'PARTIALLY_APPROVED',
+      };
+
+      const nextMap: Record<string, { state: string; approvalCount: number; firstApprover: string; approvedBy: string }> = {};
+      await Promise.all(
+        paymentList.map(async (py) => {
+          const onChainId = resolveOnChainId(py.paymentReference || py.id, py.onChainPaymentId);
+          try {
+            const rec = await contract.payments(onChainId);
+            if (rec && rec.id && BigInt(rec.id) > 0n) {
+              nextMap[py.id] = {
+                state: stateLabels[Number(rec.state)] || 'REQUESTED',
+                approvalCount: Number(rec.approvalCount ?? 0),
+                firstApprover: rec.firstApprover,
+                approvedBy: rec.approvedBy,
+              };
+            }
+          } catch {
+            // Payment may be off-chain simulated record only
+          }
+        })
+      );
+      setOnChainApprovals(nextMap);
+    } catch {
+      // Wallet provider unavailable
+    }
+  };
+
+  useEffect(() => {
+    if (isConnected && payments.length > 0) {
+      syncOnChainApprovalStates(payments);
+    }
+  }, [isConnected, payments]);
+
+  const fetchSummaryForProject = async (projectId: string) => {
+    if (!projectId) {
+      setSummary(null);
+      return;
+    }
+    try {
+      const summaryRes = await api.get(`/payments/projects/${projectId}/summary`);
+      if (summaryRes.data.success) setSummary(summaryRes.data.data);
+    } catch {
+      setSummary(null);
+    }
+  };
+
+  useEffect(() => {
+    if (selectedProjectId) {
+      fetchSummaryForProject(selectedProjectId);
+    }
+  }, [selectedProjectId]);
+
   const fetchData = async () => {
     setLoading(true);
     try {
-      const [paymentsRes, summaryRes] = await Promise.all([
+      const [paymentsRes, projectsRes] = await Promise.all([
         api.get('/payments'),
-        api.get('/payments/projects/prj-pwd-042/summary'),
+        api.get('/projects'),
       ]);
-      if (paymentsRes.data.success) setPayments(paymentsRes.data.data);
-      if (summaryRes.data.success) setSummary(summaryRes.data.data);
+      if (paymentsRes.data.success) {
+        setPayments(paymentsRes.data.data);
+        syncOnChainApprovalStates(paymentsRes.data.data);
+      }
+      if (projectsRes.data.success && Array.isArray(projectsRes.data.data)) {
+        const list = projectsRes.data.data;
+        setProjects(list);
+        const activeId =
+          selectedProjectId && list.some((p: any) => p.id === selectedProjectId)
+            ? selectedProjectId
+            : list.find((p: any) => p.projectCode === 'PRJ/2026/PWD/042')?.id || list[0]?.id || '';
+        setSelectedProjectId(activeId);
+        if (activeId) {
+          await fetchSummaryForProject(activeId);
+        }
+      }
     } catch (err) {
       console.error('Failed to load finance data:', err);
     } finally {
@@ -49,15 +141,87 @@ export const FinanceDashboard: React.FC = () => {
   };
 
   const handleApprovePayment = async (id: string) => {
-    if (!window.confirm('Authorize this milestone payment disbursement from the treasury?')) return;
-    try {
-      await api.post(`/payments/${id}/approve`, {
-        comments: 'Disbursement authorized by Treasury Accounts Officer.',
-        blockchainTxHash: '0x' + Array.from({ length: 64 }, () => Math.floor(Math.random() * 16).toString(16)).join(''),
-      });
-      fetchData();
-    } catch (err: any) {
-      alert(err.response?.data?.error || 'Failed to approve payment.');
+    const payment = payments.find((p: any) => p.id === id);
+    const isSecondStep = payment?.status === 'PARTIALLY_APPROVED';
+    const promptMsg = isSecondStep
+      ? 'Co-sign final dual-finance approval (2/2) for this payment disbursement?'
+      : 'Submit first finance authorization (1/2) for this milestone payment? A second distinct Finance Officer will still be required.';
+
+    if (!window.confirm(promptMsg)) return;
+
+    const numericPaymentId = resolveOnChainId(payment?.paymentReference || id, payment?.onChainPaymentId);
+
+    let deployedCheck: { deployed: boolean; address: string | null; error?: string } = { deployed: false, address: null };
+    if (isConnected) {
+      deployedCheck = await checkContractDeployed('FundManagement');
+    }
+
+    if (isConnected && deployedCheck.deployed) {
+      setTxTitle(isSecondStep ? 'Co-Sign Payment Approval (2/2) On-Chain' : 'Sign First Payment Approval (1/2) On-Chain');
+      setTxModalOpen(true);
+      setTxStatus('AWAITING_WALLET_APPROVAL');
+      setTxError(null);
+      setTxHash(null);
+
+      try {
+        const contract = await getContract('FundManagement', true);
+        if (!contract) throw new Error('Could not initialize contract with signer.');
+
+        const tx = await contract.approvePayment(numericPaymentId);
+        setTxHash(tx.hash);
+        setTxStatus('SUBMITTED');
+
+        const receipt = await tx.wait();
+        if (receipt && receipt.status === 1) {
+          setTxBlock(receipt.blockNumber);
+          setTxGas(receipt.gasUsed?.toString());
+
+          const onChainRec = await contract.payments(numericPaymentId);
+          const onChainCount = Number(onChainRec?.approvalCount ?? 1);
+
+          const apiRes = await api.post(`/payments/${id}/approve`, {
+            comments: isSecondStep
+              ? 'Second distinct finance co-signature confirmed on-chain (2/2).'
+              : 'First finance officer authorization recorded on-chain (1/2).',
+            blockchainTxHash: tx.hash,
+            isSimulated: false,
+          });
+
+          setTxTitle(
+            onChainCount >= 2 || apiRes.data?.data?.status === 'APPROVED'
+              ? 'Dual Approval Confirmed On-Chain (2/2)'
+              : 'First Signature Confirmed On-Chain (1/2 — Partial)'
+          );
+          setTxStatus('CONFIRMED');
+          fetchData();
+        } else {
+          throw new Error('Payment approval was reverted on-chain.');
+        }
+      } catch (err: any) {
+        setTxStatus('FAILED');
+        setTxError(err.response?.data?.error || err.reason || err.message || 'Payment approval transaction failed.');
+      }
+    } else {
+      const reason = deployedCheck.error
+        ? `${deployedCheck.error}\n\nWould you like to record this finance signature in local Demo Simulation mode?`
+        : 'MetaMask wallet is not connected. Would you like to record this finance signature in local Demo Simulation mode?';
+
+      if (window.confirm(reason)) {
+        try {
+          const apiRes = await api.post(`/payments/${id}/approve`, {
+            comments: isSecondStep
+              ? 'Second distinct finance co-signature confirmed (Demo mode).'
+              : 'First finance authorization recorded (Demo mode).',
+            isSimulated: true,
+          });
+          if (apiRes.data?.message) {
+            alert(apiRes.data.message);
+          }
+          fetchData();
+        } catch (err: any) {
+          alert(err.response?.data?.error || 'Approval rejected by dual-control policy.');
+        }
+      }
     }
   };
 
@@ -73,19 +237,72 @@ export const FinanceDashboard: React.FC = () => {
     if (!selectedPayment) return;
     setIsSubmitting(true);
 
-    try {
-      await api.post(`/payments/${selectedPayment.id}/settle`, {
-        externalBankReference: bankReference,
-        isSimulated,
-        blockchainTxHash: '0x' + Array.from({ length: 64 }, () => Math.floor(Math.random() * 16).toString(16)).join(''),
-      });
-      alert('External INR bank settlement confirmed and anchored to blockchain ledger!');
-      setSettleModalOpen(false);
-      fetchData();
-    } catch (err: any) {
-      alert(err.response?.data?.error || 'Failed to confirm settlement.');
-    } finally {
+    const numericPaymentId = resolveOnChainId(
+      selectedPayment.paymentReference || selectedPayment.id,
+      selectedPayment.onChainPaymentId
+    );
+
+    let deployedCheck: { deployed: boolean; address: string | null; error?: string } = { deployed: false, address: null };
+    if (isConnected) {
+      deployedCheck = await checkContractDeployed('FundManagement');
+    }
+
+    if (isConnected && deployedCheck.deployed) {
+      setTxTitle('Record Bank Settlement On-Chain');
+      setTxModalOpen(true);
+      setTxStatus('AWAITING_WALLET_APPROVAL');
+      setTxError(null);
+      setTxHash(null);
+
+      try {
+        const contract = await getContract('FundManagement', true);
+        if (!contract) throw new Error('Could not initialize contract with signer.');
+
+        const tx = await contract.confirmPaymentSettlement(numericPaymentId, bankReference, false);
+        setTxHash(tx.hash);
+        setTxStatus('SUBMITTED');
+
+        const receipt = await tx.wait();
+        if (receipt && receipt.status === 1) {
+          setTxBlock(receipt.blockNumber);
+          setTxGas(receipt.gasUsed?.toString());
+
+          await api.post(`/payments/${selectedPayment.id}/settle`, {
+            externalBankReference: bankReference,
+            isSimulated: false,
+            blockchainTxHash: tx.hash,
+          });
+          setTxStatus('CONFIRMED');
+          setSettleModalOpen(false);
+          fetchData();
+        } else {
+          throw new Error('Settlement transaction was reverted on-chain.');
+        }
+      } catch (err: any) {
+        setTxStatus('FAILED');
+        setTxError(err.response?.data?.error || err.reason || err.message || 'Settlement transaction failed.');
+      } finally {
+        setIsSubmitting(false);
+      }
+    } else {
       setIsSubmitting(false);
+      const reason = deployedCheck.error
+        ? `${deployedCheck.error}\n\nWould you like to confirm settlement in local Demo Simulation mode?`
+        : 'MetaMask wallet is not connected. Would you like to confirm settlement in local Demo Simulation mode?';
+
+      if (window.confirm(reason)) {
+        try {
+          await api.post(`/payments/${selectedPayment.id}/settle`, {
+            externalBankReference: bankReference,
+            isSimulated: true,
+          });
+          alert('External bank settlement recorded in local demo mode.');
+          setSettleModalOpen(false);
+          fetchData();
+        } catch (err: any) {
+          alert(err.response?.data?.error || 'Settlement rejected.');
+        }
+      }
     }
   };
 
@@ -104,6 +321,22 @@ export const FinanceDashboard: React.FC = () => {
             </div>
             <h1 className="text-2xl font-bold text-slate-900">Treasury Disbursement & Settlement Dashboard</h1>
           </div>
+          {projects.length > 0 && (
+            <div className="min-w-[260px]">
+              <label className="block text-[10px] font-semibold text-slate-400 uppercase mb-1">Summary Project</label>
+              <select
+                value={selectedProjectId}
+                onChange={(e) => setSelectedProjectId(e.target.value)}
+                className="w-full p-2 text-xs bg-slate-50 border border-slate-200 rounded-xl outline-none"
+              >
+                {projects.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.projectCode} — {p.title}
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
         </div>
 
         {/* Treasury Metrics Cards */}
@@ -174,7 +407,11 @@ export const FinanceDashboard: React.FC = () => {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 text-slate-700">
-                  {payments.map((py) => (
+                  {payments.map((py) => {
+                    const onChain = onChainApprovals[py.id];
+                    const effectiveCount = onChain ? onChain.approvalCount : (py.approvalCount ?? (py.status === 'APPROVED' || py.status === 'SETTLED' ? 2 : py.status === 'PARTIALLY_APPROVED' ? 1 : 0));
+                    const alreadySignedByMe = py.firstApproverId && py.firstApproverId === user?.id;
+                    return (
                     <tr key={py.id} className="hover:bg-slate-50/60">
                       <td className="py-3.5 px-4 font-mono font-bold text-brand-900">
                         {py.paymentReference}
@@ -186,7 +423,18 @@ export const FinanceDashboard: React.FC = () => {
                         {py.amountFormatted}
                       </td>
                       <td className="py-3.5 px-4">
-                        <StatusBadge status={py.status} />
+                        <div className="space-y-1">
+                          <StatusBadge status={onChain?.state || py.status} />
+                          <div className="text-[10px] text-slate-500 font-medium">
+                            {onChain ? (
+                              <span className="text-brand-700 font-semibold">
+                                On-Chain: {onChain.approvalCount}/2 signatures
+                              </span>
+                            ) : (
+                              <span>Dual Approval: {effectiveCount}/2 signatures</span>
+                            )}
+                          </div>
+                        </div>
                       </td>
                       <td className="py-3.5 px-4">
                         {py.externalBankReference ? (
@@ -204,13 +452,19 @@ export const FinanceDashboard: React.FC = () => {
                       </td>
                       <td className="py-3.5 px-4">
                         <div className="flex items-center space-x-2">
-                          {py.status === 'REQUESTED' && (
-                            <button
-                              onClick={() => handleApprovePayment(py.id)}
-                              className="px-2.5 py-1 bg-brand-800 hover:bg-brand-900 text-white rounded-md text-[11px] font-semibold"
-                            >
-                              Authorize Payment
-                            </button>
+                          {(py.status === 'REQUESTED' || py.status === 'PARTIALLY_APPROVED') && (
+                            alreadySignedByMe ? (
+                              <span className="px-2.5 py-1 bg-indigo-50 text-indigo-700 border border-indigo-200 rounded-md text-[11px] font-semibold">
+                                Signed (1/2) — Awaiting Co-Signer
+                              </span>
+                            ) : (
+                              <button
+                                onClick={() => handleApprovePayment(py.id)}
+                                className="px-2.5 py-1 bg-brand-800 hover:bg-brand-900 text-white rounded-md text-[11px] font-semibold"
+                              >
+                                {py.status === 'PARTIALLY_APPROVED' ? 'Co-Sign Approval (2/2)' : 'Sign Approval (1/2)'}
+                              </button>
+                            )
                           )}
                           {py.status === 'APPROVED' && (
                             <button
@@ -227,7 +481,8 @@ export const FinanceDashboard: React.FC = () => {
                         </div>
                       </td>
                     </tr>
-                  ))}
+                    );
+                  })}
                 </tbody>
               </table>
             </div>
@@ -288,6 +543,18 @@ export const FinanceDashboard: React.FC = () => {
           </div>
         </form>
       </Modal>
+      {/* On-Chain Transaction Feedback Modal */}
+      <TransactionModal
+        isOpen={txModalOpen}
+        onClose={() => setTxModalOpen(false)}
+        status={txStatus}
+        title={txTitle}
+        txHash={txHash}
+        blockNumber={txBlock}
+        gasUsed={txGas}
+        errorMessage={txError}
+        isSepolia={isSepolia}
+      />
     </div>
   );
 };

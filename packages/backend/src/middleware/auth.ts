@@ -9,6 +9,7 @@ export interface AuthUser {
   role: string;
   fullName: string;
   walletAddress?: string;
+  walletVerified?: boolean;
   departmentId?: string;
   contractorId?: string;
 }
@@ -21,7 +22,7 @@ declare global {
   }
 }
 
-export function authenticateJWT(req: Request, res: Response, next: NextFunction) {
+export async function authenticateJWT(req: Request, res: Response, next: NextFunction) {
   const authHeader = req.headers.authorization;
   if (!authHeader || !authHeader.startsWith('Bearer ')) {
     return res.status(401).json({
@@ -33,7 +34,7 @@ export function authenticateJWT(req: Request, res: Response, next: NextFunction)
   const token = authHeader.split(' ')[1];
   try {
     const decoded = jwt.verify(token, config.jwt.accessSecret) as any;
-    const user = dbStore.findUserById(decoded.id);
+    const user = await dbStore.findUserById(decoded.id);
 
     if (!user || !user.isActive) {
       return res.status(401).json({
@@ -47,9 +48,10 @@ export function authenticateJWT(req: Request, res: Response, next: NextFunction)
       email: user.email,
       role: user.role,
       fullName: user.fullName,
-      walletAddress: user.walletAddress,
-      departmentId: user.departmentId,
-      contractorId: user.contractorId,
+      walletAddress: user.walletAddress ?? undefined,
+      walletVerified: Boolean(user.walletVerified),
+      departmentId: user.departmentId ?? undefined,
+      contractorId: user.contractorId ?? undefined,
     };
 
     next();
@@ -68,7 +70,7 @@ export function authenticateJWT(req: Request, res: Response, next: NextFunction)
 }
 
 // Optional auth for public routes where logged-in user context is useful but not required
-export function optionalAuth(req: Request, res: Response, next: NextFunction) {
+export async function optionalAuth(req: Request, _res: Response, next: NextFunction) {
   const authHeader = req.headers.authorization;
   if (!authHeader || !authHeader.startsWith('Bearer ')) {
     return next();
@@ -76,16 +78,17 @@ export function optionalAuth(req: Request, res: Response, next: NextFunction) {
   const token = authHeader.split(' ')[1];
   try {
     const decoded = jwt.verify(token, config.jwt.accessSecret) as any;
-    const user = dbStore.findUserById(decoded.id);
+    const user = await dbStore.findUserById(decoded.id);
     if (user && user.isActive) {
       req.user = {
         id: user.id,
         email: user.email,
         role: user.role,
         fullName: user.fullName,
-        walletAddress: user.walletAddress,
-        departmentId: user.departmentId,
-        contractorId: user.contractorId,
+        walletAddress: user.walletAddress ?? undefined,
+        walletVerified: Boolean(user.walletVerified),
+        departmentId: user.departmentId ?? undefined,
+        contractorId: user.contractorId ?? undefined,
       };
     }
   } catch {

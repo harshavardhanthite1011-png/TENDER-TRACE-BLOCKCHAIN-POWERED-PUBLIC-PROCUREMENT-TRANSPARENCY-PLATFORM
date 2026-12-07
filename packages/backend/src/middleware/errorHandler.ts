@@ -1,6 +1,6 @@
 import { Request, Response, NextFunction } from 'express';
 
-export function errorHandler(err: any, req: Request, res: Response, next: NextFunction) {
+export function errorHandler(err: any, req: Request, res: Response, _next: NextFunction) {
   console.error(`💥 Error [${req.method} ${req.url}]:`, err);
 
   const statusCode = err.statusCode || (err.status >= 400 && err.status < 600 ? err.status : 500);

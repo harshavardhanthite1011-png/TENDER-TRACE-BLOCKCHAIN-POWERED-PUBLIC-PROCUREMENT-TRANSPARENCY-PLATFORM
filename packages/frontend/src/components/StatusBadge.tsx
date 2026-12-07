@@ -26,6 +26,10 @@ export const StatusBadge: React.FC<StatusBadgeProps> = ({ status }) => {
       badgeColor = 'bg-teal-50 text-teal-800 border-teal-200 font-semibold';
       dotColor = 'bg-teal-600';
       break;
+    case 'PARTIALLY_APPROVED':
+      badgeColor = 'bg-indigo-50 text-indigo-700 border-indigo-200 font-semibold';
+      dotColor = 'bg-indigo-600';
+      break;
     case 'EVALUATION':
     case 'SUBMITTED':
     case 'REQUESTED':

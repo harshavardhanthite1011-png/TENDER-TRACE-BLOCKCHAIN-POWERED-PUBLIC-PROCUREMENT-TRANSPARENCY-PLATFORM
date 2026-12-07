@@ -5,11 +5,16 @@
   "main": "index.js",
   "scripts": {
     "compile": "env HOME=/tmp/hardhat_home hardhat compile",
+    "build": "npm run compile",
+    "estimate-gas": "env HOME=/tmp/hardhat_home hardhat run scripts/estimateGas.ts --network hardhat",
     "test": "env HOME=/tmp/hardhat_home hardhat test",
     "test:coverage": "env HOME=/tmp/hardhat_home hardhat coverage",
     "node": "env HOME=/tmp/hardhat_home hardhat node",
     "deploy:local": "env HOME=/tmp/hardhat_home hardhat run scripts/deploy.ts --network localhost",
     "deploy:sepolia": "env HOME=/tmp/hardhat_home hardhat run scripts/deploy.ts --network sepolia",
+    "preflight:hardhat": "env HOME=/tmp/hardhat_home hardhat run scripts/preflight.ts --network hardhat",
+    "preflight:local": "env HOME=/tmp/hardhat_home hardhat run scripts/preflight.ts --network localhost",
+    "preflight:sepolia": "env HOME=/tmp/hardhat_home hardhat run scripts/preflight.ts --network sepolia",
     "clean": "env HOME=/tmp/hardhat_home hardhat clean"
   },
   "devDependencies": {

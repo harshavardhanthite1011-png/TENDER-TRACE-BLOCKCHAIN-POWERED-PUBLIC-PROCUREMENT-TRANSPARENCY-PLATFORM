@@ -4,7 +4,8 @@
   "description": "Backend API for TenderTrace",
   "main": "dist/server.js",
   "scripts": {
-    "build": "tsc && npm run db:generate",
+    "build": "npm run db:generate && tsc -p tsconfig.build.json",
+    "typecheck": "tsc --noEmit",
     "start": "node dist/server.js",
     "dev": "ts-node-dev --respawn --transpile-only src/server.ts",
     "db:generate": "prisma generate",

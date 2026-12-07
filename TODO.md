@@ -35,8 +35,8 @@
 - [x] Enforce OpenZeppelin AccessControl, ReentrancyGuard, Pausable, custom events
 
 ## Phase 5: Hardhat Testing & Deployment Configuration
-- [x] Hardhat test setup for all 4 contracts
-- [x] Test tender lifecycle (13 passing tests)
+- [x] Hardhat test setup for all 4 contracts and crash-resumable deployment recovery
+- [x] Smart contract & deployment-recovery test suite (49 passing tests)
 - [x] Test bidding commit & reveal privacy
 - [x] Test milestone verification & approval
 - [x] Test budget limits & double-spend prevention
@@ -47,7 +47,7 @@
 - [x] Request validation using Zod
 - [x] Centralized error handler and structured logger
 - [x] Pagination, filtering, and sorting utilities
-- [x] Rate limiting, CORS, and Helmet security headers (12 passing tests)
+- [x] Rate limiting, CORS, Helmet security headers, and strict Solidity-aligned RBAC (30 passing backend tests)
 
 ## Phase 7: Blockchain & Backend Integration
 - [x] Ethers.js v6 provider and signer manager

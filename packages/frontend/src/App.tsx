@@ -55,6 +55,14 @@ export function App() {
 
                 {/* Role Protected Dashboards */}
                 <Route
+                  path="/dashboard/admin"
+                  element={
+                    <ProtectedRoute allowedRoles={['GOVERNMENT_ADMIN']}>
+                      <GovernmentDashboard />
+                    </ProtectedRoute>
+                  }
+                />
+                <Route
                   path="/dashboard/government"
                   element={
                     <ProtectedRoute allowedRoles={['GOVERNMENT_ADMIN', 'DEPARTMENT_OFFICER']}>
@@ -65,7 +73,7 @@ export function App() {
                 <Route
                   path="/dashboard/contractor"
                   element={
-                    <ProtectedRoute allowedRoles={['CONTRACTOR', 'GOVERNMENT_ADMIN']}>
+                    <ProtectedRoute allowedRoles={['CONTRACTOR']}>
                       <ContractorDashboard />
                     </ProtectedRoute>
                   }
@@ -73,7 +81,7 @@ export function App() {
                 <Route
                   path="/dashboard/engineer"
                   element={
-                    <ProtectedRoute allowedRoles={['ENGINEER', 'GOVERNMENT_ADMIN']}>
+                    <ProtectedRoute allowedRoles={['ENGINEER']}>
                       <EngineerDashboard />
                     </ProtectedRoute>
                   }
@@ -81,7 +89,7 @@ export function App() {
                 <Route
                   path="/dashboard/finance"
                   element={
-                    <ProtectedRoute allowedRoles={['FINANCE_OFFICER', 'GOVERNMENT_ADMIN']}>
+                    <ProtectedRoute allowedRoles={['FINANCE_OFFICER']}>
                       <FinanceDashboard />
                     </ProtectedRoute>
                   }

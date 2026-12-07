@@ -1,9 +1,15 @@
-import { PrismaClient, Role, TenderStatus, BidStatus, ProjectStatus, MilestoneStatus, PaymentStatus, EvidenceType, ApprovalEntityType, ApprovalDecision, TransactionStatus } from '@prisma/client';
+import { PrismaClient, Role, TenderStatus, BidStatus, ProjectStatus, MilestoneStatus, PaymentStatus, EvidenceType, ApprovalEntityType, ApprovalDecision, TransactionStatus, ComplaintStatus } from '@prisma/client';
 import * as bcrypt from 'bcryptjs';
 
 const prisma = new PrismaClient();
 
 async function main() {
+  const existingUsers = await prisma.user.count();
+  if (existingUsers > 0 && process.env.FORCE_RESEED !== 'true') {
+    console.log(`ℹ️ Database already has ${existingUsers} user(s). Skipping destructive reseed (preserving PostgreSQL data).`);
+    return;
+  }
+
   console.log('🌱 Seeding TenderTrace Database with realistic ₹50,00,000 public road project...');
 
   // 1. Clean existing records in correct foreign-key order
@@ -80,6 +86,7 @@ async function main() {
       phoneNumber: '+91 98201 11223',
       role: Role.GOVERNMENT_ADMIN,
       walletAddress: '0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266',
+      walletVerified: true,
       departmentId: pwdDept.id,
     },
   });
@@ -92,6 +99,7 @@ async function main() {
       phoneNumber: '+91 98202 33445',
       role: Role.DEPARTMENT_OFFICER,
       walletAddress: '0x90F79bf6EB2c4f870365E785982E1f101E93b906',
+      walletVerified: true,
       departmentId: pwdDept.id,
     },
   });
@@ -104,6 +112,7 @@ async function main() {
       phoneNumber: '+91 98203 55667',
       role: Role.CONTRACTOR,
       walletAddress: contractor1.walletAddress,
+      walletVerified: true,
       contractorId: contractor1.id,
     },
   });
@@ -116,6 +125,7 @@ async function main() {
       phoneNumber: '+91 98204 77889',
       role: Role.ENGINEER,
       walletAddress: '0x15d34AAf54267DB7D7c367839AAf71A00a2C6A65',
+      walletVerified: true,
       departmentId: pwdDept.id,
     },
   });
@@ -127,7 +137,21 @@ async function main() {
       fullName: 'Anand Verma (Chief Accounts Officer)',
       phoneNumber: '+91 98205 99001',
       role: Role.FINANCE_OFFICER,
-      walletAddress: '0x9965507D1a55bcC2695C58ba16FB37d819B0A4df',
+      walletAddress: '0x9965507D1a55bcC2695C58ba16FB37d819B0A4dc',
+      walletVerified: true,
+      departmentId: pwdDept.id,
+    },
+  });
+
+  const financeUser2 = await prisma.user.create({
+    data: {
+      email: 'finance2@treasury.gov.in',
+      passwordHash,
+      fullName: 'Kavita Iyer (Deputy Finance Director)',
+      phoneNumber: '+91 98205 99002',
+      role: Role.FINANCE_OFFICER,
+      walletAddress: '0x14dC79964da2C08b23698B3D3cc7Ca32193d9955',
+      walletVerified: true,
       departmentId: pwdDept.id,
     },
   });
@@ -140,6 +164,7 @@ async function main() {
       phoneNumber: '+91 98206 12345',
       role: Role.AUDITOR,
       walletAddress: '0x976EA74026E726554dB657fA54763abd0C3a0aa9',
+      walletVerified: true,
     },
   });
 
@@ -166,8 +191,25 @@ async function main() {
       status: TenderStatus.AWARDED,
       bidOpeningDate: new Date('2026-10-01T10:00:00+05:30'),
       bidClosingDate: new Date('2026-10-25T17:00:00+05:30'),
-      onChainTenderId: 1n,
+      onChainTenderId: 9001n,
       blockchainTxHash: '0x8f3c7e467d02334e819bcf891104e4210e7b419bcfc70f86230f69d300e1234a',
+    },
+  });
+
+  await prisma.tender.create({
+    data: {
+      tenderNumber: 'TN/WRD/2026/045',
+      title: 'Rehabilitation of Dimbhe Dam Left Bank Canal (Chainage 12km to 20km)',
+      description: 'Concrete lining, desiltation, replacement of 4 flow regulation gates, and automated water discharge telemetry sensors.',
+      departmentId: irrDept.id,
+      estimatedBudgetPaise: 350000000n,
+      category: 'Water Resources',
+      location: 'Ambegaon, Pune District',
+      status: TenderStatus.PUBLISHED,
+      bidOpeningDate: new Date('2026-11-15T10:00:00+05:30'),
+      bidClosingDate: new Date('2026-12-25T17:00:00+05:30'),
+      onChainTenderId: 9002n,
+      blockchainTxHash: '0x2233445566778899001122334455667788990011223344556677889900112233',
     },
   });
 
@@ -222,6 +264,8 @@ async function main() {
       description: 'Comprehensive road works divided into 4 sequential verifiable milestones.',
       totalBudgetPaise: 485000000n, // ₹48,50,000
       disbursedAmountPaise: 100000000n, // ₹10,00,000 settled so far for Milestone 1
+      onChainProjectId: 9001n,
+      budgetAllocated: true,
       status: ProjectStatus.IN_PROGRESS,
       startDate: new Date('2026-11-01T09:00:00+05:30'),
       targetCompletionDate: new Date('2027-05-31T18:00:00+05:30'),
@@ -239,7 +283,7 @@ async function main() {
       estimatedDurationDays: 30,
       allocatedAmountPaise: 100000000n, // ₹10,00,000
       status: MilestoneStatus.SETTLED,
-      onChainMilestoneId: 1n,
+      onChainMilestoneId: 9001n,
       evidenceHash: '0x7d5a99f603f231d539f34f100e19e98d21e4b973ef45c72b26984d0065d012ab',
       blockchainTxHash: '0x5566778899001122334455667788990011223344556677889900112233445566',
     },
@@ -255,7 +299,7 @@ async function main() {
       estimatedDurationDays: 45,
       allocatedAmountPaise: 140000000n, // ₹14,00,000
       status: MilestoneStatus.APPROVED,
-      onChainMilestoneId: 2n,
+      onChainMilestoneId: 9002n,
       evidenceHash: '0x9e8d7c6b5a4f3e2d1c0b9a8f7e6d5c4b3a2f1e0d9c8b7a6f5e4d3c2b1a0f9e8d',
       blockchainTxHash: '0x6677889900112233445566778899001122334455667788990011223344556677',
     },
@@ -271,7 +315,7 @@ async function main() {
       estimatedDurationDays: 40,
       allocatedAmountPaise: 145000000n, // ₹14,50,000
       status: MilestoneStatus.SUBMITTED,
-      onChainMilestoneId: 3n,
+      onChainMilestoneId: 9003n,
       evidenceHash: '0x1a2b3c4d5e6f7a8b9c0d1e2f3a4b5c6d7e8f9a0b1c2d3e4f5a6b7c8d9e0f1a2b',
     },
   });
@@ -286,7 +330,7 @@ async function main() {
       estimatedDurationDays: 30,
       allocatedAmountPaise: 100000000n, // ₹10,00,000
       status: MilestoneStatus.PENDING,
-      onChainMilestoneId: 4n,
+      onChainMilestoneId: 9004n,
     },
   });
 
@@ -337,12 +381,16 @@ async function main() {
   const payment1 = await prisma.payment.create({
     data: {
       paymentReference: 'PAY/2026/PWD/00101',
+      onChainPaymentId: 9001n,
       projectId: project.id,
       milestoneId: m1.id,
       amountPaise: 100000000n, // ₹10,00,000
       status: PaymentStatus.SETTLED,
       requestedById: contractorUser1.id,
+      firstApproverId: financeUser2.id,
+      firstApprovedAt: new Date('2026-11-19T11:30:00+05:30'),
       approvedById: financeUser.id,
+      approvalCount: 2,
       externalBankReference: 'RBI-NEFT-20261120-0098231',
       isSimulated: true, // Clearly marked as simulated INR bank transfer
       requestedAt: new Date('2026-11-18T10:00:00+05:30'),
@@ -370,12 +418,16 @@ async function main() {
   await prisma.payment.create({
     data: {
       paymentReference: 'PAY/2026/PWD/00102',
+      onChainPaymentId: 9002n,
       projectId: project.id,
       milestoneId: m2.id,
       amountPaise: 140000000n, // ₹14,00,000
       status: PaymentStatus.APPROVED,
       requestedById: contractorUser1.id,
+      firstApproverId: financeUser2.id,
+      firstApprovedAt: new Date('2026-11-27T11:00:00+05:30'),
       approvedById: financeUser.id,
+      approvalCount: 2,
       isSimulated: false,
       requestedAt: new Date('2026-11-26T10:00:00+05:30'),
       approvedAt: new Date('2026-11-27T15:30:00+05:30'),

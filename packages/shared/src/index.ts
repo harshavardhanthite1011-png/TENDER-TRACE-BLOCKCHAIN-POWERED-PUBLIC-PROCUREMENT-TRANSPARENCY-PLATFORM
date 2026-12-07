@@ -3,6 +3,12 @@
  * "Every Tender. Every Milestone. Every Rupee. Traceable."
  */
 
+export const SEPOLIA_CHAIN_ID = 11155111;
+export const SEPOLIA_CHAIN_ID_BIGINT = 11155111n;
+export const SEPOLIA_CHAIN_ID_HEX = '0xaa36a7';
+export const SEPOLIA_NETWORK_NAME = 'Ethereum Sepolia';
+export const SEPOLIA_EXPLORER_BASE_URL = 'https://sepolia.etherscan.io';
+
 export enum UserRole {
   GOVERNMENT_ADMIN = 'GOVERNMENT_ADMIN',
   DEPARTMENT_OFFICER = 'DEPARTMENT_OFFICER',
@@ -50,6 +56,7 @@ export enum MilestoneStatus {
 
 export enum PaymentStatus {
   REQUESTED = 'REQUESTED',
+  PARTIALLY_APPROVED = 'PARTIALLY_APPROVED',
   APPROVED = 'APPROVED',
   SETTLED = 'SETTLED',
   REJECTED = 'REJECTED'
@@ -154,4 +161,52 @@ export function truncateHash(hash: string | null | undefined, headChars = 6, tai
   if (!hash) return '';
   if (hash.length <= headChars + tailChars + 2) return hash;
   return `${hash.slice(0, headChars)}...${hash.slice(-tailChars)}`;
+}
+
+/**
+ * Resolves a stable, collision-resistant positive numeric on-chain ID.
+ * Uses persisted explicit on-chain IDs first, pure numeric strings next,
+ * and falls back to a deterministic 48-bit FNV-1a hash of the full identifier
+ * (never truncating via slice(-5)).
+ */
+export function resolveOnChainId(
+  idStr: string | null | undefined,
+  explicitOnChainId?: string | number | bigint | null
+): number {
+  if (explicitOnChainId !== undefined && explicitOnChainId !== null && explicitOnChainId !== '') {
+    try {
+      const parsed = typeof explicitOnChainId === 'bigint'
+        ? Number(explicitOnChainId)
+        : Number(String(explicitOnChainId).trim());
+      if (Number.isSafeInteger(parsed) && parsed > 0) {
+        return parsed;
+      }
+    } catch {
+      // Fall through to deterministic string hashing
+    }
+  }
+
+  const raw = (idStr || '').trim();
+  if (!raw) return 1;
+
+  if (/^\d+$/.test(raw)) {
+    const pureNumeric = Number(raw);
+    if (Number.isSafeInteger(pureNumeric) && pureNumeric > 0) {
+      return pureNumeric;
+    }
+  }
+
+  // Dual 32-bit FNV-1a mix -> 48-bit positive integer (always within JS MAX_SAFE_INTEGER)
+  let h1 = 0x811c9dc5;
+  let h2 = 0x9e3779b1;
+  for (let i = 0; i < raw.length; i++) {
+    const ch = raw.charCodeAt(i);
+    h1 ^= ch;
+    h1 = Math.imul(h1, 0x01000193) >>> 0;
+    h2 ^= ch + i;
+    h2 = Math.imul(h2, 0x85ebca6b) >>> 0;
+  }
+  const high16 = (h2 & 0xffff) >>> 0;
+  const combined = high16 * 0x100000000 + h1;
+  return combined > 0 ? combined : 1;
 }
