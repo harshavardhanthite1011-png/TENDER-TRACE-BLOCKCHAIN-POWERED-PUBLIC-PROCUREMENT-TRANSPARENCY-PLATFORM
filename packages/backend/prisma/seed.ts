@@ -1,0 +1,498 @@
+import { PrismaClient, Role, TenderStatus, BidStatus, ProjectStatus, MilestoneStatus, PaymentStatus, EvidenceType, ApprovalEntityType, ApprovalDecision, TransactionStatus, ComplaintStatus } from '@prisma/client';
+import * as bcrypt from 'bcryptjs';
+
+const prisma = new PrismaClient();
+
+async function main() {
+  const existingUsers = await prisma.user.count();
+  if (existingUsers > 0 && process.env.FORCE_RESEED !== 'true') {
+    console.log(`ℹ️ Database already has ${existingUsers} user(s). Skipping destructive reseed (preserving PostgreSQL data).`);
+    return;
+  }
+
+  console.log('🌱 Seeding TenderTrace Database with realistic ₹50,00,000 public road project...');
+
+  // 1. Clean existing records in correct foreign-key order
+  await prisma.notification.deleteMany();
+  await prisma.auditLog.deleteMany();
+  await prisma.complaint.deleteMany();
+  await prisma.document.deleteMany();
+  await prisma.approval.deleteMany();
+  await prisma.payment.deleteMany();
+  await prisma.blockchainTransaction.deleteMany();
+  await prisma.milestoneEvidence.deleteMany();
+  await prisma.milestone.deleteMany();
+  await prisma.project.deleteMany();
+  await prisma.tenderAward.deleteMany();
+  await prisma.bid.deleteMany();
+  await prisma.tender.deleteMany();
+  await prisma.user.deleteMany();
+  await prisma.contractor.deleteMany();
+  await prisma.department.deleteMany();
+
+  // Password for all seeded users: "Password@123"
+  const passwordHash = await bcrypt.hash('Password@123', 10);
+
+  // 2. Create Government Departments
+  const pwdDept = await prisma.department.create({
+    data: {
+      code: 'PWD-MH',
+      name: 'Public Works Department (Maharashtra)',
+      description: 'Responsible for public infrastructure, highways, and bridge construction.',
+      annualBudgetPaise: 500000000000n, // ₹5,000 Crore
+    },
+  });
+
+  const irrDept = await prisma.department.create({
+    data: {
+      code: 'WRD-MH',
+      name: 'Water Resources & Irrigation Department',
+      description: 'Manages river basins, canal networks, and rural water supply.',
+      annualBudgetPaise: 300000000000n, // ₹3,000 Crore
+    },
+  });
+
+  // 3. Create Contractors
+  const contractor1 = await prisma.contractor.create({
+    data: {
+      companyName: 'Apex Infra Projects Pvt Ltd',
+      registrationNumber: 'CIN-U45200MH2014PTC254890',
+      panNumber: 'AABCA1234F',
+      gstin: '27AABCA1234F1Z5',
+      walletAddress: '0x70997970C51812dc3A010C7d01b50e0d17dc79C8',
+      isVerified: true,
+      rating: 4.8,
+    },
+  });
+
+  const contractor2 = await prisma.contractor.create({
+    data: {
+      companyName: 'Bharat Infrastructure Consortium',
+      registrationNumber: 'CIN-U45201DL2016PTC301245',
+      panNumber: 'BBBCB5678G',
+      gstin: '27BBBCB5678G1Z2',
+      walletAddress: '0x3C44CdDdB6a900fa2b585dd299e03d12FA4293BC',
+      isVerified: true,
+      rating: 4.5,
+    },
+  });
+
+  // 4. Create Users for all 7 Roles
+  const adminUser = await prisma.user.create({
+    data: {
+      email: 'admin@tendertrace.gov.in',
+      passwordHash,
+      fullName: 'Dr. Rajesh Sharma',
+      phoneNumber: '+91 98201 11223',
+      role: Role.GOVERNMENT_ADMIN,
+      walletAddress: '0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266',
+      walletVerified: true,
+      departmentId: pwdDept.id,
+    },
+  });
+
+  const officerUser = await prisma.user.create({
+    data: {
+      email: 'officer@pwd.gov.in',
+      passwordHash,
+      fullName: 'Sunil Deshmukh (Executive Engineer)',
+      phoneNumber: '+91 98202 33445',
+      role: Role.DEPARTMENT_OFFICER,
+      walletAddress: '0x90F79bf6EB2c4f870365E785982E1f101E93b906',
+      walletVerified: true,
+      departmentId: pwdDept.id,
+    },
+  });
+
+  const contractorUser1 = await prisma.user.create({
+    data: {
+      email: 'contact@apexinfra.com',
+      passwordHash,
+      fullName: 'Vikram Mehta (Apex Infra)',
+      phoneNumber: '+91 98203 55667',
+      role: Role.CONTRACTOR,
+      walletAddress: contractor1.walletAddress,
+      walletVerified: true,
+      contractorId: contractor1.id,
+    },
+  });
+
+  const engineerUser = await prisma.user.create({
+    data: {
+      email: 'engineer@inspections.gov.in',
+      passwordHash,
+      fullName: 'Er. Priya Kulkarni',
+      phoneNumber: '+91 98204 77889',
+      role: Role.ENGINEER,
+      walletAddress: '0x15d34AAf54267DB7D7c367839AAf71A00a2C6A65',
+      walletVerified: true,
+      departmentId: pwdDept.id,
+    },
+  });
+
+  const financeUser = await prisma.user.create({
+    data: {
+      email: 'finance@treasury.gov.in',
+      passwordHash,
+      fullName: 'Anand Verma (Chief Accounts Officer)',
+      phoneNumber: '+91 98205 99001',
+      role: Role.FINANCE_OFFICER,
+      walletAddress: '0x9965507D1a55bcC2695C58ba16FB37d819B0A4dc',
+      walletVerified: true,
+      departmentId: pwdDept.id,
+    },
+  });
+
+  const financeUser2 = await prisma.user.create({
+    data: {
+      email: 'finance2@treasury.gov.in',
+      passwordHash,
+      fullName: 'Kavita Iyer (Deputy Finance Director)',
+      phoneNumber: '+91 98205 99002',
+      role: Role.FINANCE_OFFICER,
+      walletAddress: '0x14dC79964da2C08b23698B3D3cc7Ca32193d9955',
+      walletVerified: true,
+      departmentId: pwdDept.id,
+    },
+  });
+
+  const auditorUser = await prisma.user.create({
+    data: {
+      email: 'auditor@cag.gov.in',
+      passwordHash,
+      fullName: 'Meenakshi Sundaram (CAG Lead Auditor)',
+      phoneNumber: '+91 98206 12345',
+      role: Role.AUDITOR,
+      walletAddress: '0x976EA74026E726554dB657fA54763abd0C3a0aa9',
+      walletVerified: true,
+    },
+  });
+
+  const citizenUser = await prisma.user.create({
+    data: {
+      email: 'citizen@mumbai.org',
+      passwordHash,
+      fullName: 'Aarav Patel (Citizen Advocate)',
+      phoneNumber: '+91 98207 67890',
+      role: Role.PUBLIC,
+    },
+  });
+
+  // 5. Create Sample ₹50 Lakh (₹50,00,000 = 500,000,000 paise) Road Construction Tender
+  const tender = await prisma.tender.create({
+    data: {
+      tenderNumber: 'TN/PWD/2026/089',
+      title: 'Construction of 4.5km Bituminous Road from NH-48 to Hinjawadi Phase 3',
+      description: 'Grading, drainage culverts, sub-base compaction, dense bituminous macadam (DBM), and asphalt concrete surfacing with road safety markings.',
+      departmentId: pwdDept.id,
+      estimatedBudgetPaise: 500000000n, // ₹50,00,000
+      category: 'Roads & Highways',
+      location: 'Pune District, Maharashtra',
+      status: TenderStatus.AWARDED,
+      bidOpeningDate: new Date('2026-10-01T10:00:00+05:30'),
+      bidClosingDate: new Date('2026-10-25T17:00:00+05:30'),
+      onChainTenderId: 9001n,
+      blockchainTxHash: '0x8f3c7e467d02334e819bcf891104e4210e7b419bcfc70f86230f69d300e1234a',
+    },
+  });
+
+  await prisma.tender.create({
+    data: {
+      tenderNumber: 'TN/WRD/2026/045',
+      title: 'Rehabilitation of Dimbhe Dam Left Bank Canal (Chainage 12km to 20km)',
+      description: 'Concrete lining, desiltation, replacement of 4 flow regulation gates, and automated water discharge telemetry sensors.',
+      departmentId: irrDept.id,
+      estimatedBudgetPaise: 350000000n,
+      category: 'Water Resources',
+      location: 'Ambegaon, Pune District',
+      status: TenderStatus.PUBLISHED,
+      bidOpeningDate: new Date('2026-11-15T10:00:00+05:30'),
+      bidClosingDate: new Date('2026-12-25T17:00:00+05:30'),
+      onChainTenderId: 9002n,
+      blockchainTxHash: '0x2233445566778899001122334455667788990011223344556677889900112233',
+    },
+  });
+
+  // 6. Record Bids
+  const bid1 = await prisma.bid.create({
+    data: {
+      tenderId: tender.id,
+      contractorId: contractor1.id,
+      bidAmountPaise: 485000000n, // ₹48,50,000 (L1 Winner)
+      commitmentHash: '0xa1b2c3d4e5f60718293a4b5c6d7e8f90123456789abcdef0123456789abcdef0',
+      nonce: 'nonce_secret_apex_2026',
+      status: BidStatus.ACCEPTED,
+      submittedAt: new Date('2026-10-15T11:30:00+05:30'),
+      revealedAt: new Date('2026-10-26T10:15:00+05:30'),
+      blockchainTxHash: '0x1234567890abcdef1234567890abcdef1234567890abcdef1234567890abcdef',
+    },
+  });
+
+  await prisma.bid.create({
+    data: {
+      tenderId: tender.id,
+      contractorId: contractor2.id,
+      bidAmountPaise: 498000000n, // ₹49,80,000 (L2)
+      commitmentHash: '0xb2c3d4e5f60718293a4b5c6d7e8f90123456789abcdef0123456789abcdef01',
+      nonce: 'nonce_secret_bharat_2026',
+      status: BidStatus.REJECTED,
+      submittedAt: new Date('2026-10-18T14:20:00+05:30'),
+      revealedAt: new Date('2026-10-26T10:45:00+05:30'),
+    },
+  });
+
+  // 7. Record Tender Award
+  await prisma.tenderAward.create({
+    data: {
+      tenderId: tender.id,
+      contractorId: contractor1.id,
+      awardedAmountPaise: 485000000n, // ₹48,50,000
+      awardReason: 'Lowest qualified tenderer (L1) with verified technical compliance and performance guarantee.',
+      awardDate: new Date('2026-10-30T15:00:00+05:30'),
+      blockchainTxHash: '0x3344556677889900112233445566778899001122334455667788990011223344',
+    },
+  });
+
+  // 8. Create Project (₹48.5 Lakh total budget)
+  const project = await prisma.project.create({
+    data: {
+      projectCode: 'PRJ/2026/PWD/042',
+      tenderId: tender.id,
+      contractorId: contractor1.id,
+      departmentId: pwdDept.id,
+      title: 'Hinjawadi 4.5km Highway Link Road Development',
+      description: 'Comprehensive road works divided into 4 sequential verifiable milestones.',
+      totalBudgetPaise: 485000000n, // ₹48,50,000
+      disbursedAmountPaise: 100000000n, // ₹10,00,000 settled so far for Milestone 1
+      onChainProjectId: 9001n,
+      budgetAllocated: true,
+      status: ProjectStatus.IN_PROGRESS,
+      startDate: new Date('2026-11-01T09:00:00+05:30'),
+      targetCompletionDate: new Date('2027-05-31T18:00:00+05:30'),
+    },
+  });
+
+  // 9. Configure 4 Milestones
+  // Milestone 1: Site Clearing, Earthwork & Sub-grade Compaction (₹10,00,000) - SETTLED
+  const m1 = await prisma.milestone.create({
+    data: {
+      projectId: project.id,
+      sequenceNumber: 1,
+      title: 'Milestone 1: Site Excavation, Leveling & Sub-grade Compaction',
+      description: 'Excavation of topsoil, leveling of 4.5km alignment, and sub-grade soil compaction test compliance.',
+      estimatedDurationDays: 30,
+      allocatedAmountPaise: 100000000n, // ₹10,00,000
+      status: MilestoneStatus.SETTLED,
+      onChainMilestoneId: 9001n,
+      evidenceHash: '0x7d5a99f603f231d539f34f100e19e98d21e4b973ef45c72b26984d0065d012ab',
+      blockchainTxHash: '0x5566778899001122334455667788990011223344556677889900112233445566',
+    },
+  });
+
+  // Milestone 2: Granular Sub-Base (GSB) & Culverts (₹14,00,000) - APPROVED (Payment requested)
+  const m2 = await prisma.milestone.create({
+    data: {
+      projectId: project.id,
+      sequenceNumber: 2,
+      title: 'Milestone 2: Granular Sub-Base (GSB) & Cross Drainage Culverts',
+      description: 'Spreading and compacting 150mm thick GSB material and constructing 3 RCC pipe culverts for drainage.',
+      estimatedDurationDays: 45,
+      allocatedAmountPaise: 140000000n, // ₹14,00,000
+      status: MilestoneStatus.APPROVED,
+      onChainMilestoneId: 9002n,
+      evidenceHash: '0x9e8d7c6b5a4f3e2d1c0b9a8f7e6d5c4b3a2f1e0d9c8b7a6f5e4d3c2b1a0f9e8d',
+      blockchainTxHash: '0x6677889900112233445566778899001122334455667788990011223344556677',
+    },
+  });
+
+  // Milestone 3: Dense Bituminous Macadam (DBM) Layer (₹14,50,000) - UNDER INSPECTION / SUBMITTED
+  await prisma.milestone.create({
+    data: {
+      projectId: project.id,
+      sequenceNumber: 3,
+      title: 'Milestone 3: Dense Bituminous Macadam (DBM) Base Course',
+      description: 'Laying 75mm thick Dense Bituminous Macadam using mechanical sensor paver and vibratory roller compaction.',
+      estimatedDurationDays: 40,
+      allocatedAmountPaise: 145000000n, // ₹14,50,000
+      status: MilestoneStatus.SUBMITTED,
+      onChainMilestoneId: 9003n,
+      evidenceHash: '0x1a2b3c4d5e6f7a8b9c0d1e2f3a4b5c6d7e8f9a0b1c2d3e4f5a6b7c8d9e0f1a2b',
+    },
+  });
+
+  // Milestone 4: Asphalt Concrete Surfacing, Signage & Final Handover (₹10,00,000) - PENDING
+  await prisma.milestone.create({
+    data: {
+      projectId: project.id,
+      sequenceNumber: 4,
+      title: 'Milestone 4: Bituminous Concrete Wearing Coat & Road Markings',
+      description: '40mm bituminous concrete wearing course, thermoplastic lane markings, cat-eyes reflectors, and safety signboards.',
+      estimatedDurationDays: 30,
+      allocatedAmountPaise: 100000000n, // ₹10,00,000
+      status: MilestoneStatus.PENDING,
+      onChainMilestoneId: 9004n,
+    },
+  });
+
+  // 10. Record Milestone 1 Evidence & Approvals
+  const ev1 = await prisma.milestoneEvidence.create({
+    data: {
+      milestoneId: m1.id,
+      submittedBy: contractorUser1.id,
+      title: 'Geo-tagged Subgrade Compaction & Core Test Results',
+      description: 'Soil test report from Government Engineering College laboratory confirming 98% Proctor compaction density across alignment chainage 0+000 to 4+500.',
+      evidenceType: EvidenceType.TEST_REPORT,
+      fileUrl: '/uploads/reports/soil-compaction-report-m1.pdf',
+      fileHash: 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855',
+      latitude: 18.5913,
+      longitude: 73.7389,
+    },
+  });
+
+  // Engineer verification approval for Milestone 1
+  await prisma.approval.create({
+    data: {
+      entityType: ApprovalEntityType.MILESTONE,
+      entityId: m1.id,
+      approverId: engineerUser.id,
+      approverRole: Role.ENGINEER,
+      decision: ApprovalDecision.APPROVED,
+      comments: 'Site physical inspection conducted on 2026-11-15. Compaction density complies with MoRTH specifications Section 305.',
+      approvedAt: new Date('2026-11-16T14:30:00+05:30'),
+      milestoneId: m1.id,
+    },
+  });
+
+  // Department Officer signoff for Milestone 1
+  await prisma.approval.create({
+    data: {
+      entityType: ApprovalEntityType.MILESTONE,
+      entityId: m1.id,
+      approverId: officerUser.id,
+      approverRole: Role.DEPARTMENT_OFFICER,
+      decision: ApprovalDecision.APPROVED,
+      comments: 'Milestone 1 work certified. Released for financial disbursement.',
+      approvedAt: new Date('2026-11-17T11:00:00+05:30'),
+      milestoneId: m1.id,
+    },
+  });
+
+  // 11. Record Settled Payment for Milestone 1
+  const payment1 = await prisma.payment.create({
+    data: {
+      paymentReference: 'PAY/2026/PWD/00101',
+      onChainPaymentId: 9001n,
+      projectId: project.id,
+      milestoneId: m1.id,
+      amountPaise: 100000000n, // ₹10,00,000
+      status: PaymentStatus.SETTLED,
+      requestedById: contractorUser1.id,
+      firstApproverId: financeUser2.id,
+      firstApprovedAt: new Date('2026-11-19T11:30:00+05:30'),
+      approvedById: financeUser.id,
+      approvalCount: 2,
+      externalBankReference: 'RBI-NEFT-20261120-0098231',
+      isSimulated: true, // Clearly marked as simulated INR bank transfer
+      requestedAt: new Date('2026-11-18T10:00:00+05:30'),
+      approvedAt: new Date('2026-11-19T14:15:00+05:30'),
+      settledAt: new Date('2026-11-20T16:45:00+05:30'),
+      blockchainTxHash: '0x7788990011223344556677889900112233445566778899001122334455667788',
+    },
+  });
+
+  // Finance Approval record
+  await prisma.approval.create({
+    data: {
+      entityType: ApprovalEntityType.PAYMENT,
+      entityId: payment1.id,
+      approverId: financeUser.id,
+      approverRole: Role.FINANCE_OFFICER,
+      decision: ApprovalDecision.APPROVED,
+      comments: 'Bank transfer confirmed through treasury NEFT channel. External reference RBI-NEFT-20261120-0098231 recorded.',
+      approvedAt: new Date('2026-11-19T14:15:00+05:30'),
+      paymentId: payment1.id,
+    },
+  });
+
+  // 12. Record Requested Payment for Milestone 2 (Pending settlement)
+  await prisma.payment.create({
+    data: {
+      paymentReference: 'PAY/2026/PWD/00102',
+      onChainPaymentId: 9002n,
+      projectId: project.id,
+      milestoneId: m2.id,
+      amountPaise: 140000000n, // ₹14,00,000
+      status: PaymentStatus.APPROVED,
+      requestedById: contractorUser1.id,
+      firstApproverId: financeUser2.id,
+      firstApprovedAt: new Date('2026-11-27T11:00:00+05:30'),
+      approvedById: financeUser.id,
+      approvalCount: 2,
+      isSimulated: false,
+      requestedAt: new Date('2026-11-26T10:00:00+05:30'),
+      approvedAt: new Date('2026-11-27T15:30:00+05:30'),
+    },
+  });
+
+  // 13. Audit Log entries
+  await prisma.auditLog.create({
+    data: {
+      userId: adminUser.id,
+      userRole: Role.GOVERNMENT_ADMIN,
+      action: 'TENDER_PUBLISHED',
+      resourceType: 'Tender',
+      resourceId: tender.id,
+      details: { tenderNumber: tender.tenderNumber, budget: '₹50,00,000', onChainId: '1' },
+      ipAddress: '103.21.124.1',
+    },
+  });
+
+  await prisma.auditLog.create({
+    data: {
+      userId: financeUser.id,
+      userRole: Role.FINANCE_OFFICER,
+      action: 'PAYMENT_SETTLED',
+      resourceType: 'Payment',
+      resourceId: payment1.id,
+      details: {
+        paymentReference: payment1.paymentReference,
+        amount: '₹10,00,000',
+        externalRef: 'RBI-NEFT-20261120-0098231',
+        isSimulated: true,
+      },
+      ipAddress: '103.21.124.45',
+    },
+  });
+
+  // 14. Sample Citizen Complaint (Resolved)
+  await prisma.complaint.create({
+    data: {
+      projectId: project.id,
+      citizenName: 'Aarav Patel',
+      contactEmail: 'aarav.patel@citizenwatch.in',
+      subject: 'Dust pollution during Phase 1 excavation',
+      description: 'Heavy machinery operating without water sprinkling causing dust on residential service road.',
+      status: ComplaintStatus.RESOLVED,
+      createdAt: new Date('2026-11-10T09:30:00+05:30'),
+    },
+  });
+
+  console.log('✅ Seed completed successfully:');
+  console.log('   - 2 Government Departments (PWD, WRD)');
+  console.log('   - 2 Registered Contractors');
+  console.log('   - 7 Role Users (Admin, Officer, Contractor, Engineer, Finance, Auditor, Public)');
+  console.log('   - 1 ₹50 Lakh Road Tender (AWARDED)');
+  console.log('   - 1 Active Highway Project with 4 Milestones');
+  console.log('   - 1 Settled Payment (₹10 Lakh with simulated external bank UTR)');
+  console.log('   - 1 Approved Payment (₹14 Lakh pending settlement)');
+  console.log('   - Complete audit trail & citizen complaint records');
+}
+
+main()
+  .catch((e) => {
+    console.error('❌ Seed error:', e);
+    process.exit(1);
+  })
+  .finally(async () => {
+    await prisma.$disconnect();
+  });

@@ -1,0 +1,447 @@
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+enum Role {
+  GOVERNMENT_ADMIN
+  DEPARTMENT_OFFICER
+  CONTRACTOR
+  ENGINEER
+  FINANCE_OFFICER
+  AUDITOR
+  PUBLIC
+}
+
+enum TenderStatus {
+  DRAFT
+  PUBLISHED
+  EVALUATION
+  AWARDED
+  CLOSED
+  CANCELLED
+}
+
+enum BidStatus {
+  SUBMITTED_COMMITMENT
+  REVEALED
+  ACCEPTED
+  REJECTED
+  DISQUALIFIED
+}
+
+enum ProjectStatus {
+  INITIALIZED
+  IN_PROGRESS
+  UNDER_INSPECTION
+  COMPLETED
+  HALTED
+}
+
+enum MilestoneStatus {
+  PENDING
+  SUBMITTED
+  INSPECTED_PASSED
+  INSPECTED_FAILED
+  APPROVED
+  REJECTED
+  SETTLED
+}
+
+enum PaymentStatus {
+  REQUESTED
+  PARTIALLY_APPROVED
+  APPROVED
+  SETTLED
+  REJECTED
+}
+
+enum EvidenceType {
+  GEO_TAGGED_IMAGE
+  TEST_REPORT
+  INSPECTION_VIDEO
+  COMPLETION_CERTIFICATE
+}
+
+enum ApprovalEntityType {
+  MILESTONE
+  PAYMENT
+  TENDER_AWARD
+}
+
+enum ApprovalDecision {
+  APPROVED
+  REJECTED
+  REVISION_REQUESTED
+}
+
+enum TransactionStatus {
+  PENDING
+  CONFIRMED
+  FAILED
+  REVERTED
+}
+
+enum ComplaintStatus {
+  SUBMITTED
+  INVESTIGATING
+  RESOLVED
+  DISMISSED
+}
+
+model User {
+  id             String       @id @default(uuid())
+  email          String       @unique
+  passwordHash   String
+  fullName       String
+  phoneNumber    String?
+  role           Role         @default(PUBLIC)
+  walletAddress  String?      @unique
+  walletVerified Boolean      @default(false)
+  departmentId   String?
+  department     Department?  @relation(fields: [departmentId], references: [id], onDelete: SetNull)
+  contractorId   String?      @unique
+  contractor     Contractor?  @relation(fields: [contractorId], references: [id], onDelete: SetNull)
+  isActive       Boolean      @default(true)
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+
+  auditLogs      AuditLog[]
+  notifications  Notification[]
+  approvals      Approval[]
+  submittedEvidence MilestoneEvidence[]
+  requestedPayments     Payment[]    @relation("RequestedPayments")
+  firstApprovedPayments Payment[]    @relation("FirstApprovedPayments")
+  approvedPayments      Payment[]    @relation("ApprovedPayments")
+
+  @@index([role])
+  @@index([walletAddress])
+}
+
+model Department {
+  id                String    @id @default(uuid())
+  code              String    @unique
+  name              String
+  description       String?
+  annualBudgetPaise BigInt
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+
+  users             User[]
+  tenders           Tender[]
+  projects          Project[]
+}
+
+model Contractor {
+  id                 String       @id @default(uuid())
+  companyName        String
+  registrationNumber String       @unique
+  panNumber          String       @unique
+  gstin              String       @unique
+  walletAddress      String       @unique
+  isVerified         Boolean      @default(false)
+  rating             Float?
+  createdAt          DateTime     @default(now())
+  updatedAt          DateTime     @updatedAt
+
+  user               User?
+  bids               Bid[]
+  awards             TenderAward[]
+  projects           Project[]
+
+  @@index([walletAddress])
+  @@index([registrationNumber])
+}
+
+model Tender {
+  id                   String       @id @default(uuid())
+  tenderNumber         String       @unique
+  title                String
+  description          String
+  departmentId         String
+  department           Department   @relation(fields: [departmentId], references: [id], onDelete: Restrict)
+  estimatedBudgetPaise BigInt
+  category             String
+  location             String
+  status               TenderStatus @default(DRAFT)
+  bidOpeningDate       DateTime
+  bidClosingDate       DateTime
+  onChainTenderId      BigInt?      @unique
+  blockchainTxHash     String?      @unique
+  createdAt            DateTime     @default(now())
+  updatedAt            DateTime     @updatedAt
+
+  bids                 Bid[]
+  award                TenderAward?
+  project              Project?
+  documents            Document[]
+  blockchainTxs        BlockchainTransaction[]
+
+  @@index([status])
+  @@index([departmentId])
+  @@index([category])
+}
+
+model Bid {
+  id                String       @id @default(uuid())
+  tenderId          String
+  tender            Tender       @relation(fields: [tenderId], references: [id], onDelete: Cascade)
+  contractorId      String
+  contractor        Contractor   @relation(fields: [contractorId], references: [id], onDelete: Restrict)
+  bidAmountPaise    BigInt?
+  commitmentHash    String
+  commitmentVersion Int          @default(2)
+  nonce             String?
+  status            BidStatus    @default(SUBMITTED_COMMITMENT)
+  submittedAt       DateTime     @default(now())
+  revealedAt        DateTime?
+  blockchainTxHash  String?      @unique
+  documents         Document[]
+
+  @@unique([tenderId, contractorId])
+  @@index([tenderId])
+  @@index([contractorId])
+}
+
+model TenderAward {
+  id                 String      @id @default(uuid())
+  tenderId           String      @unique
+  tender             Tender      @relation(fields: [tenderId], references: [id], onDelete: Cascade)
+  contractorId       String
+  contractor         Contractor  @relation(fields: [contractorId], references: [id], onDelete: Restrict)
+  awardedAmountPaise BigInt
+  awardReason        String
+  awardDate          DateTime    @default(now())
+  blockchainTxHash   String?
+
+  @@index([tenderId])
+  @@index([contractorId])
+}
+
+model Project {
+  id                     String        @id @default(uuid())
+  projectCode            String        @unique
+  tenderId               String        @unique
+  tender                 Tender        @relation(fields: [tenderId], references: [id], onDelete: Restrict)
+  contractorId           String
+  contractor             Contractor    @relation(fields: [contractorId], references: [id], onDelete: Restrict)
+  departmentId           String
+  department             Department    @relation(fields: [departmentId], references: [id], onDelete: Restrict)
+  title                  String
+  description            String
+  totalBudgetPaise       BigInt
+  disbursedAmountPaise   BigInt        @default(0)
+  onChainProjectId       BigInt?       @unique
+  budgetAllocated        Boolean       @default(false)
+  budgetAllocationTxHash String?       @unique
+  status                 ProjectStatus @default(INITIALIZED)
+  startDate            DateTime      @default(now())
+  targetCompletionDate DateTime
+  actualCompletionDate DateTime?
+  createdAt            DateTime      @default(now())
+  updatedAt            DateTime      @updatedAt
+
+  milestones           Milestone[]
+  payments             Payment[]
+  complaints           Complaint[]
+  documents            Document[]
+
+  @@index([departmentId])
+  @@index([contractorId])
+  @@index([status])
+}
+
+model Milestone {
+  id                    String          @id @default(uuid())
+  projectId             String
+  project               Project         @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  sequenceNumber        Int
+  title                 String
+  description           String
+  estimatedDurationDays Int
+  allocatedAmountPaise  BigInt
+  status                MilestoneStatus @default(PENDING)
+  onChainMilestoneId    BigInt?         @unique
+  evidenceHash          String?
+  blockchainTxHash      String?         @unique
+  createdAt             DateTime        @default(now())
+  updatedAt             DateTime        @updatedAt
+
+  evidence              MilestoneEvidence[]
+  payments              Payment[]
+  approvals             Approval[]
+
+  @@unique([projectId, sequenceNumber])
+  @@index([projectId])
+  @@index([status])
+}
+
+model MilestoneEvidence {
+  id           String       @id @default(uuid())
+  milestoneId  String
+  milestone    Milestone    @relation(fields: [milestoneId], references: [id], onDelete: Cascade)
+  submittedBy  String
+  submitter    User         @relation(fields: [submittedBy], references: [id], onDelete: Restrict)
+  title        String
+  description  String
+  evidenceType EvidenceType
+  fileUrl      String
+  fileHash     String
+  latitude     Float?
+  longitude    Float?
+  timestamp    DateTime     @default(now())
+
+  documents    Document[]
+
+  @@index([milestoneId])
+}
+
+model Approval {
+  id           String             @id @default(uuid())
+  entityType   ApprovalEntityType
+  entityId     String
+  approverId   String
+  approver     User               @relation(fields: [approverId], references: [id], onDelete: Restrict)
+  approverRole Role
+  decision     ApprovalDecision
+  comments     String
+  signature    String?
+  approvedAt   DateTime           @default(now())
+
+  milestone    Milestone?         @relation(fields: [milestoneId], references: [id])
+  milestoneId  String?
+  payment      Payment?           @relation(fields: [paymentId], references: [id])
+  paymentId    String?
+
+  @@index([entityType, entityId])
+  @@index([approverId])
+}
+
+model Payment {
+  id                    String        @id @default(uuid())
+  paymentReference      String        @unique
+  onChainPaymentId      BigInt?       @unique
+  projectId             String
+  project               Project       @relation(fields: [projectId], references: [id], onDelete: Restrict)
+  milestoneId           String        @unique
+  milestone             Milestone     @relation(fields: [milestoneId], references: [id], onDelete: Restrict)
+  amountPaise           BigInt
+  status                PaymentStatus @default(REQUESTED)
+  requestedById         String
+  requestedBy           User          @relation("RequestedPayments", fields: [requestedById], references: [id], onDelete: Restrict)
+  firstApproverId       String?
+  firstApprover         User?         @relation("FirstApprovedPayments", fields: [firstApproverId], references: [id], onDelete: SetNull)
+  firstApprovedAt       DateTime?
+  approvedById          String?
+  approvedBy            User?         @relation("ApprovedPayments", fields: [approvedById], references: [id], onDelete: SetNull)
+  approvalCount         Int           @default(0)
+  externalBankReference String?
+  isSimulated           Boolean       @default(false)
+  requestedAt           DateTime      @default(now())
+  approvedAt            DateTime?
+  settledAt             DateTime?
+  blockchainTxHash      String?       @unique
+
+  approvals             Approval[]
+  blockchainTx          BlockchainTransaction? @relation(fields: [blockchainTxId], references: [id])
+  blockchainTxId        String?
+
+  @@index([projectId])
+  @@index([milestoneId])
+  @@index([status])
+}
+
+model Document {
+  id                  String             @id @default(uuid())
+  fileName            String
+  fileUrl             String
+  fileType            String
+  fileSizeBytes       Int
+  fileHash            String
+  tenderId            String?
+  tender              Tender?            @relation(fields: [tenderId], references: [id], onDelete: Cascade)
+  bidId               String?
+  bid                 Bid?               @relation(fields: [bidId], references: [id], onDelete: Cascade)
+  projectId           String?
+  project             Project?           @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  milestoneEvidenceId String?
+  milestoneEvidence   MilestoneEvidence? @relation(fields: [milestoneEvidenceId], references: [id], onDelete: Cascade)
+  createdAt           DateTime           @default(now())
+
+  @@index([fileHash])
+}
+
+model Complaint {
+  id           String          @id @default(uuid())
+  projectId    String
+  project      Project         @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  citizenName  String?
+  contactEmail String?
+  subject      String
+  description  String
+  status       ComplaintStatus @default(SUBMITTED)
+  evidenceUrl  String?
+  createdAt    DateTime        @default(now())
+  updatedAt    DateTime        @updatedAt
+
+  @@index([projectId])
+  @@index([status])
+}
+
+model AuditLog {
+  id           String    @id @default(uuid())
+  userId       String?
+  user         User?     @relation(fields: [userId], references: [id], onDelete: SetNull)
+  userRole     Role?
+  action       String
+  resourceType String
+  resourceId   String?
+  details      Json
+  ipAddress    String?
+  createdAt    DateTime  @default(now())
+
+  @@index([resourceType, resourceId])
+  @@index([userId])
+  @@index([createdAt])
+}
+
+model BlockchainTransaction {
+  id              String            @id @default(uuid())
+  txHash          String            @unique
+  contractAddress String
+  contractName    String
+  methodName      String
+  blockNumber     BigInt?
+  status          TransactionStatus @default(PENDING)
+  gasUsed         BigInt?
+  isSimulated     Boolean           @default(false)
+  entityType      String?
+  entityId        String?
+  errorMessage    String?
+  createdAt       DateTime          @default(now())
+  confirmedAt     DateTime?
+
+  tenderId        String?
+  tender          Tender?           @relation(fields: [tenderId], references: [id])
+  payments        Payment[]
+
+  @@index([txHash])
+  @@index([status])
+}
+
+model Notification {
+  id        String   @id @default(uuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  title     String
+  message   String
+  isRead    Boolean  @default(false)
+  linkUrl   String?
+  createdAt DateTime @default(now())
+
+  @@index([userId, isRead])
+}

@@ -1,0 +1,5701 @@
+{
+  "network": "sepolia",
+  "chainId": "11155111",
+  "deployer": "0xcb6e75935B5CA6203bd1fbe7Eff2876F421a9163",
+  "rootAdmin": "0xcb6e75935B5CA6203bd1fbe7Eff2876F421a9163",
+  "operationalRoles": {
+    "departmentOfficer": "0xb3E0c4B020a07CbF73ee530363e4DdC2603d7b37",
+    "engineer": "0x0a44862E07588fd8A0d1CA053680ba7C81b82a44",
+    "financeApprover1": "0x4fbb330589aA40f1d3718540E4f2A33fA2A00035",
+    "financeApprover2": "0xdA7e040e30e62D1bCdb26b358404d29C246409fc"
+  },
+  "crossContractWiring": {
+    "biddingSystemToTenderManagement": "0x67F97d7F5751dAAb663eaA187aeAFBA7D2ADB653",
+    "fundManagementToMilestoneManagement": "0x70d97c09F3527d9853318cD16E37E2E2e7d0C8bC",
+    "milestoneManagementAuthorizedFundManagement": "0x9b051130A43850B9E9e5d239cDbCa0c01D0Bac9a"
+  },
+  "timestamp": "2026-12-06T17:54:29.832Z",
+  "contracts": {
+    "TenderManagement": {
+      "address": "0x67F97d7F5751dAAb663eaA187aeAFBA7D2ADB653",
+      "deployTxHash": "0x756bafa8d84273a3b71f51a84c7186090b2bd2bf9f71edaaeda8e1f47888aaee",
+      "blockNumber": 12283385,
+      "gasUsed": "10281506",
+      "abi": [
+        {
+          "type": "constructor",
+          "stateMutability": "undefined",
+          "payable": false,
+          "inputs": [
+            {
+              "type": "address",
+              "name": "rootAdmin"
+            }
+          ]
+        },
+        {
+          "type": "error",
+          "name": "AccessControlBadConfirmation",
+          "inputs": []
+        },
+        {
+          "type": "error",
+          "name": "AccessControlUnauthorizedAccount",
+          "inputs": [
+            {
+              "type": "address",
+              "name": "account"
+            },
+            {
+              "type": "bytes32",
+              "name": "neededRole"
+            }
+          ]
+        },
+        {
+          "type": "error",
+          "name": "EnforcedPause",
+          "inputs": []
+        },
+        {
+          "type": "error",
+          "name": "ExpectedPause",
+          "inputs": []
+        },
+        {
+          "type": "error",
+          "name": "ReentrancyGuardReentrantCall",
+          "inputs": []
+        },
+        {
+          "type": "event",
+          "anonymous": false,
+          "name": "Paused",
+          "inputs": [
+            {
+              "type": "address",
+              "name": "account",
+              "indexed": false
+            }
+          ]
+        },
+        {
+          "type": "event",
+          "anonymous": false,
+          "name": "RoleAdminChanged",
+          "inputs": [
+            {
+              "type": "bytes32",
+              "name": "role",
+              "indexed": true
+            },
+            {
+              "type": "bytes32",
+              "name": "previousAdminRole",
+              "indexed": true
+            },
+            {
+              "type": "bytes32",
+              "name": "newAdminRole",
+              "indexed": true
+            }
+          ]
+        },
+        {
+          "type": "event",
+          "anonymous": false,
+          "name": "RoleGranted",
+          "inputs": [
+            {
+              "type": "bytes32",
+              "name": "role",
+              "indexed": true
+            },
+            {
+              "type": "address",
+              "name": "account",
+              "indexed": true
+            },
+            {
+              "type": "address",
+              "name": "sender",
+              "indexed": true
+            }
+          ]
+        },
+        {
+          "type": "event",
+          "anonymous": false,
+          "name": "RoleRevoked",
+          "inputs": [
+            {
+              "type": "bytes32",
+              "name": "role",
+              "indexed": true
+            },
+            {
+              "type": "address",
+              "name": "account",
+              "indexed": true
+            },
+            {
+              "type": "address",
+              "name": "sender",
+              "indexed": true
+            }
+          ]
+        },
+        {
+          "type": "event",
+          "anonymous": false,
+          "name": "TenderAwarded",
+          "inputs": [
+            {
+              "type": "uint256",
+              "name": "tenderId",
+              "indexed": true
+            },
+            {
+              "type": "address",
+              "name": "contractor",
+              "indexed": true
+            },
+            {
+              "type": "uint256",
+              "name": "awardedAmountPaise",
+              "indexed": false
+            },
+            {
+              "type": "uint256",
+              "name": "timestamp",
+              "indexed": false
+            }
+          ]
+        },
+        {
+          "type": "event",
+          "anonymous": false,
+          "name": "TenderCancelled",
+          "inputs": [
+            {
+              "type": "uint256",
+              "name": "tenderId",
+              "indexed": true
+            },
+            {
+              "type": "string",
+              "name": "reason",
+              "indexed": false
+            },
+            {
+              "type": "uint256",
+              "name": "timestamp",
+              "indexed": false
+            }
+          ]
+        },
+        {
+          "type": "event",
+          "anonymous": false,
+          "name": "TenderClosed",
+          "inputs": [
+            {
+              "type": "uint256",
+              "name": "tenderId",
+              "indexed": true
+            },
+            {
+              "type": "uint256",
+              "name": "timestamp",
+              "indexed": false
+            }
+          ]
+        },
+        {
+          "type": "event",
+          "anonymous": false,
+          "name": "TenderCreated",
+          "inputs": [
+            {
+              "type": "uint256",
+              "name": "tenderId",
+              "indexed": true
+            },
+            {
+              "type": "string",
+              "name": "tenderNumber",
+              "indexed": false
+            },
+            {
+              "type": "string",
+              "name": "title",
+              "indexed": false
+            },
+            {
+              "type": "uint256",
+              "name": "estimatedBudgetPaise",
+              "indexed": false
+            },
+            {
+              "type": "uint256",
+              "name": "bidClosingTime",
+              "indexed": false
+            },
+            {
+              "type": "address",
+              "name": "creator",
+              "indexed": true
+            }
+          ]
+        },
+        {
+          "type": "event",
+          "anonymous": false,
+          "name": "TenderPublished",
+          "inputs": [
+            {
+              "type": "uint256",
+              "name": "tenderId",
+              "indexed": true
+            },
+            {
+              "type": "uint256",
+              "name": "timestamp",
+              "indexed": false
+            }
+          ]
+        },
+        {
+          "type": "event",
+          "anonymous": false,
+          "name": "Unpaused",
+          "inputs": [
+            {
+              "type": "address",
+              "name": "account",
+              "indexed": false
+            }
+          ]
+        },
+        {
+          "type": "function",
+          "name": "ADMIN_ROLE",
+          "constant": true,
+          "stateMutability": "view",
+          "payable": false,
+          "inputs": [],
+          "outputs": [
+            {
+              "type": "bytes32",
+              "name": ""
+            }
+          ]
+        },
+        {
+          "type": "function",
+          "name": "DEFAULT_ADMIN_ROLE",
+          "constant": true,
+          "stateMutability": "view",
+          "payable": false,
+          "inputs": [],
+          "outputs": [
+            {
+              "type": "bytes32",
+              "name": ""
+            }
+          ]
+        },
+        {
+          "type": "function",
+          "name": "DEPARTMENT_OFFICER_ROLE",
+          "constant": true,
+          "stateMutability": "view",
+          "payable": false,
+          "inputs": [],
+          "outputs": [
+            {
+              "type": "bytes32",
+              "name": ""
+            }
+          ]
+        },
+        {
+          "type": "function",
+          "name": "cancelTender",
+          "constant": false,
+          "payable": false,
+          "inputs": [
+            {
+              "type": "uint256",
+              "name": "tenderId"
+            },
+            {
+              "type": "string",
+              "name": "reason"
+            }
+          ],
+          "outputs": []
+        },
+        {
+          "type": "function",
+          "name": "closeTender",
+          "constant": false,
+          "payable": false,
+          "inputs": [
+            {
+              "type": "uint256",
+              "name": "tenderId"
+            }
+          ],
+          "outputs": []
+        },
+        {
+          "type": "function",
+          "name": "createTender",
+          "constant": false,
+          "payable": false,
+          "inputs": [
+            {
+              "type": "string",
+              "name": "tenderNumber"
+            },
+            {
+              "type": "string",
+              "name": "title"
+            },
+            {
+              "type": "uint256",
+              "name": "estimatedBudgetPaise"
+            },
+            {
+              "type": "uint256",
+              "name": "bidClosingTime"
+            }
+          ],
+          "outputs": [
+            {
+              "type": "uint256",
+              "name": ""
+            }
+          ]
+        },
+        {
+          "type": "function",
+          "name": "getRoleAdmin",
+          "constant": true,
+          "stateMutability": "view",
+          "payable": false,
+          "inputs": [
+            {
+              "type": "bytes32",
+              "name": "role"
+            }
+          ],
+          "outputs": [
+            {
+              "type": "bytes32",
+              "name": ""
+            }
+          ]
+        },
+        {
+          "type": "function",
+          "name": "getTender",
+          "constant": true,
+          "stateMutability": "view",
+          "payable": false,
+          "inputs": [
+            {
+              "type": "uint256",
+              "name": "tenderId"
+            }
+          ],
+          "outputs": [
+            {
+              "type": "tuple",
+              "name": "",
+              "components": [
+                {
+                  "type": "uint256",
+                  "name": "id"
+                },
+                {
+                  "type": "string",
+                  "name": "tenderNumber"
+                },
+                {
+                  "type": "string",
+                  "name": "title"
+                },
+                {
+                  "type": "uint256",
+                  "name": "estimatedBudgetPaise"
+                },
+                {
+                  "type": "uint256",
+                  "name": "createdAt"
+                },
+                {
+                  "type": "uint256",
+                  "name": "bidClosingTime"
+                },
+                {
+                  "type": "uint8",
+                  "name": "status"
+                },
+                {
+                  "type": "address",
+                  "name": "awardedContractor"
+                },
+                {
+                  "type": "uint256",
+                  "name": "awardedAmountPaise"
+                },
+                {
+                  "type": "address",
+                  "name": "creator"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "function",
+          "name": "getTenderCount",
+          "constant": true,
+          "stateMutability": "view",
+          "payable": false,
+          "inputs": [],
+          "outputs": [
+            {
+              "type": "uint256",
+              "name": ""
+            }
+          ]
+        },
+        {
+          "type": "function",
+          "name": "grantRole",
+          "constant": false,
+          "payable": false,
+          "inputs": [
+            {
+              "type": "bytes32",
+              "name": "role"
+            },
+            {
+              "type": "address",
+              "name": "account"
+            }
+          ],
+          "outputs": []
+        },
+        {
+          "type": "function",
+          "name": "hasRole",
+          "constant": true,
+          "stateMutability": "view",
+          "payable": false,
+          "inputs": [
+            {
+              "type": "bytes32",
+              "name": "role"
+            },
+            {
+              "type": "address",
+              "name": "account"
+            }
+          ],
+          "outputs": [
+            {
+              "type": "bool",
+              "name": ""
+            }
+          ]
+        },
+        {
+          "type": "function",
+          "name": "pause",
+          "constant": false,
+          "payable": false,
+          "inputs": [],
+          "outputs": []
+        },
+        {
+          "type": "function",
+          "name": "paused",
+          "constant": true,
+          "stateMutability": "view",
+          "payable": false,
+          "inputs": [],
+          "outputs": [
+            {
+              "type": "bool",
+              "name": ""
+            }
+          ]
+        },
+        {
+          "type": "function",
+          "name": "publishTender",
+          "constant": false,
+          "payable": false,
+          "inputs": [
+            {
+              "type": "uint256",
+              "name": "tenderId"
+            }
+          ],
+          "outputs": []
+        },
+        {
+          "type": "function",
+          "name": "recordAward",
+          "constant": false,
+          "payable": false,
+          "inputs": [
+            {
+              "type": "uint256",
+              "name": "tenderId"
+            },
+            {
+              "type": "address",
+              "name": "contractor"
+            },
+            {
+              "type": "uint256",
+              "name": "awardedAmountPaise"
+            }
+          ],
+          "outputs": []
+        },
+        {
+          "type": "function",
+          "name": "renounceRole",
+          "constant": false,
+          "payable": false,
+          "inputs": [
+            {
+              "type": "bytes32",
+              "name": "role"
+            },
+            {
+              "type": "address",
+              "name": "callerConfirmation"
+            }
+          ],
+          "outputs": []
+        },
+        {
+          "type": "function",
+          "name": "revokeRole",
+          "constant": false,
+          "payable": false,
+          "inputs": [
+            {
+              "type": "bytes32",
+              "name": "role"
+            },
+            {
+              "type": "address",
+              "name": "account"
+            }
+          ],
+          "outputs": []
+        },
+        {
+          "type": "function",
+          "name": "supportsInterface",
+          "constant": true,
+          "stateMutability": "view",
+          "payable": false,
+          "inputs": [
+            {
+              "type": "bytes4",
+              "name": "interfaceId"
+            }
+          ],
+          "outputs": [
+            {
+              "type": "bool",
+              "name": ""
+            }
+          ]
+        },
+        {
+          "type": "function",
+          "name": "unpause",
+          "constant": false,
+          "payable": false,
+          "inputs": [],
+          "outputs": []
+        }
+      ]
+    },
+    "BiddingSystem": {
+      "address": "0x742A6fd2979d193dF4dc74b9688b875AD49d3B39",
+      "deployTxHash": "0x87778c2009ad0b9b4d3cf4e5ee60fead72a9c3eeda6fe195c0713d348ce71690",
+      "blockNumber": 12283387,
+      "gasUsed": "14739501",
+      "abi": [
+        {
+          "type": "constructor",
+          "stateMutability": "undefined",
+          "payable": false,
+          "inputs": [
+            {
+              "type": "address",
+              "name": "rootAdmin"
+            }
+          ]
+        },
+        {
+          "type": "error",
+          "name": "AccessControlBadConfirmation",
+          "inputs": []
+        },
+        {
+          "type": "error",
+          "name": "AccessControlUnauthorizedAccount",
+          "inputs": [
+            {
+              "type": "address",
+              "name": "account"
+            },
+            {
+              "type": "bytes32",
+              "name": "neededRole"
+            }
+          ]
+        },
+        {
+          "type": "error",
+          "name": "ReentrancyGuardReentrantCall",
+          "inputs": []
+        },
+        {
+          "type": "event",
+          "anonymous": false,
+          "name": "BidCommitmentSubmitted",
+          "inputs": [
+            {
+              "type": "uint256",
+              "name": "tenderId",
+              "indexed": true
+            },
+            {
+              "type": "address",
+              "name": "contractor",
+              "indexed": true
+            },
+            {
+              "type": "bytes32",
+              "name": "commitmentHash",
+              "indexed": false
+            },
+            {
+              "type": "uint256",
+              "name": "timestamp",
+              "indexed": false
+            }
+          ]
+        },
+        {
+          "type": "event",
+          "anonymous": false,
+          "name": "BidCommitmentVersionRecorded",
+          "inputs": [
+            {
+              "type": "uint256",
+              "name": "tenderId",
+              "indexed": true
+            },
+            {
+              "type": "address",
+              "name": "contractor",
+              "indexed": true
+            },
+            {
+              "type": "uint8",
+              "name": "version",
+              "indexed": false
+            }
+          ]
+        },
+        {
+          "type": "event",
+          "anonymous": false,
+          "name": "BidRevealed",
+          "inputs": [
+            {
+              "type": "uint256",
+              "name": "tenderId",
+              "indexed": true
+            },
+            {
+              "type": "address",
+              "name": "contractor",
+              "indexed": true
+            },
+            {
+              "type": "uint256",
+              "name": "amountPaise",
+              "indexed": false
+            },
+            {
+              "type": "uint256",
+              "name": "timestamp",
+              "indexed": false
+            }
+          ]
+        },
+        {
+          "type": "event",
+          "anonymous": false,
+          "name": "BidStatusUpdated",
+          "inputs": [
+            {
+              "type": "uint256",
+              "name": "tenderId",
+              "indexed": true
+            },
+            {
+              "type": "address",
+              "name": "contractor",
+              "indexed": true
+            },
+            {
+              "type": "uint8",
+              "name": "state",
+              "indexed": false
+            }
+          ]
+        },
+        {
+          "type": "event",
+          "anonymous": false,
+          "name": "ContractorBlacklisted",
+          "inputs": [
+            {
+              "type": "address",
+              "name": "contractor",
+              "indexed": true
+            },
+            {
+              "type": "bool",
+              "name": "status",
+              "indexed": false
+            }
+          ]
+        },
+        {
+          "type": "event",
+          "anonymous": false,
+          "name": "ContractorRegistered",
+          "inputs": [
+            {
+              "type": "address",
+              "name": "contractor",
+              "indexed": true
+            },
+            {
+              "type": "string",
+              "name": "registrationNumber",
+              "indexed": false
+            }
+          ]
+        },
+        {
+          "type": "event",
+          "anonymous": false,
+          "name": "LegacyCommitmentsModeUpdated",
+          "inputs": [
+            {
+              "type": "bool",
+              "name": "enabled",
+              "indexed": false
+            }
+          ]
+        },
+        {
+          "type": "event",
+          "anonymous": false,
+          "name": "RoleAdminChanged",
+          "inputs": [
+            {
+              "type": "bytes32",
+              "name": "role",
+              "indexed": true
+            },
+            {
+              "type": "bytes32",
+              "name": "previousAdminRole",
+              "indexed": true
+            },
+            {
+              "type": "bytes32",
+              "name": "newAdminRole",
+              "indexed": true
+            }
+          ]
+        },
+        {
+          "type": "event",
+          "anonymous": false,
+          "name": "RoleGranted",
+          "inputs": [
+            {
+              "type": "bytes32",
+              "name": "role",
+              "indexed": true
+            },
+            {
+              "type": "address",
+              "name": "account",
+              "indexed": true
+            },
+            {
+              "type": "address",
+              "name": "sender",
+              "indexed": true
+            }
+          ]
+        },
+        {
+          "type": "event",
+          "anonymous": false,
+          "name": "RoleRevoked",
+          "inputs": [
+            {
+              "type": "bytes32",
+              "name": "role",
+              "indexed": true
+            },
+            {
+              "type": "address",
+              "name": "account",
+              "indexed": true
+            },
+            {
+              "type": "address",
+              "name": "sender",
+              "indexed": true
+            }
+          ]
+        },
+        {
+          "type": "event",
+          "anonymous": false,
+          "name": "TenderManagementUpdated",
+          "inputs": [
+            {
+              "type": "address",
+              "name": "oldContract",
+              "indexed": true
+            },
+            {
+              "type": "address",
+              "name": "newContract",
+              "indexed": true
+            }
+          ]
+        },
+        {
+          "type": "function",
+          "name": "ADMIN_ROLE",
+          "constant": true,
+          "stateMutability": "view",
+          "payable": false,
+          "inputs": [],
+          "outputs": [
+            {
+              "type": "bytes32",
+              "name": ""
+            }
+          ]
+        },
+        {
+          "type": "function",
+          "name": "COMMITMENT_VERSION_V1",
+          "constant": true,
+          "stateMutability": "view",
+          "payable": false,
+          "inputs": [],
+          "outputs": [
+            {
+              "type": "uint8",
+              "name": ""
+            }
+          ]
+        },
+        {
+          "type": "function",
+          "name": "COMMITMENT_VERSION_V2",
+          "constant": true,
+          "stateMutability": "view",
+          "payable": false,
+          "inputs": [],
+          "outputs": [
+            {
+              "type": "uint8",
+              "name": ""
+            }
+          ]
+        },
+        {
+          "type": "function",
+          "name": "DEFAULT_ADMIN_ROLE",
+          "constant": true,
+          "stateMutability": "view",
+          "payable": false,
+          "inputs": [],
+          "outputs": [
+            {
+              "type": "bytes32",
+              "name": ""
+            }
+          ]
+        },
+        {
+          "type": "function",
+          "name": "DEPARTMENT_OFFICER_ROLE",
+          "constant": true,
+          "stateMutability": "view",
+          "payable": false,
+          "inputs": [],
+          "outputs": [
+            {
+              "type": "bytes32",
+              "name": ""
+            }
+          ]
+        },
+        {
+          "type": "function",
+          "name": "DOMAIN_TAG_V2",
+          "constant": true,
+          "stateMutability": "view",
+          "payable": false,
+          "inputs": [],
+          "outputs": [
+            {
+              "type": "bytes32",
+              "name": ""
+            }
+          ]
+        },
+        {
+          "type": "function",
+          "name": "bids",
+          "constant": true,
+          "stateMutability": "view",
+          "payable": false,
+          "inputs": [
+            {
+              "type": "uint256",
+              "name": ""
+            },
+            {
+              "type": "address",
+              "name": ""
+            }
+          ],
+          "outputs": [
+            {
+              "type": "bytes32",
+              "name": "commitmentHash"
+            },
+            {
+              "type": "uint256",
+              "name": "submittedAt"
+            },
+            {
+              "type": "uint256",
+              "name": "revealedAmountPaise"
+            },
+            {
+              "type": "uint256",
+              "name": "revealedAt"
+            },
+            {
+              "type": "uint8",
+              "name": "state"
+            },
+            {
+              "type": "uint8",
+              "name": "version"
+            }
+          ]
+        },
+        {
+          "type": "function",
+          "name": "computeCommitmentV2",
+          "constant": true,
+          "stateMutability": "view",
+          "payable": false,
+          "inputs": [
+            {
+              "type": "uint256",
+              "name": "tenderId"
+            },
+            {
+              "type": "address",
+              "name": "bidder"
+            },
+            {
+              "type": "uint256",
+              "name": "bidAmountPaise"
+            },
+            {
+              "type": "bytes32",
+              "name": "nonce"
+            }
+          ],
+          "outputs": [
+            {
+              "type": "bytes32",
+              "name": ""
+            }
+          ]
+        },
+        {
+          "type": "function",
+          "name": "contractors",
+          "constant": true,
+          "stateMutability": "view",
+          "payable": false,
+          "inputs": [
+            {
+              "type": "address",
+              "name": ""
+            }
+          ],
+          "outputs": [
+            {
+              "type": "string",
+              "name": "registrationNumber"
+            },
+            {
+              "type": "bool",
+              "name": "isRegistered"
+            },
+            {
+              "type": "bool",
+              "name": "isBlacklisted"
+            }
+          ]
+        },
+        {
+          "type": "function",
+          "name": "evaluateBid",
+          "constant": false,
+          "payable": false,
+          "inputs": [
+            {
+              "type": "uint256",
+              "name": "tenderId"
+            },
+            {
+              "type": "address",
+              "name": "contractor"
+            },
+            {
+              "type": "uint8",
+              "name": "newState"
+            }
+          ],
+          "outputs": []
+        },
+        {
+          "type": "function",
+          "name": "getBidCount",
+          "constant": true,
+          "stateMutability": "view",
+          "payable": false,
+          "inputs": [
+            {
+              "type": "uint256",
+              "name": "tenderId"
+            }
+          ],
+          "outputs": [
+            {
+              "type": "uint256",
+              "name": ""
+            }
+          ]
+        },
+        {
+          "type": "function",
+          "name": "getBidders",
+          "constant": true,
+          "stateMutability": "view",
+          "payable": false,
+          "inputs": [
+            {
+              "type": "uint256",
+              "name": "tenderId"
+            }
+          ],
+          "outputs": [
+            {
+              "type": "address[]",
+              "name": ""
+            }
+          ]
+        },
+        {
+          "type": "function",
+          "name": "getRoleAdmin",
+          "constant": true,
+          "stateMutability": "view",
+          "payable": false,
+          "inputs": [
+            {
+              "type": "bytes32",
+              "name": "role"
+            }
+          ],
+          "outputs": [
+            {
+              "type": "bytes32",
+              "name": ""
+            }
+          ]
+        },
+        {
+          "type": "function",
+          "name": "grantRole",
+          "constant": false,
+          "payable": false,
+          "inputs": [
+            {
+              "type": "bytes32",
+              "name": "role"
+            },
+            {
+              "type": "address",
+              "name": "account"
+            }
+          ],
+          "outputs": []
+        },
+        {
+          "type": "function",
+          "name": "hasRole",
+          "constant": true,
+          "stateMutability": "view",
+          "payable": false,
+          "inputs": [
+            {
+              "type": "bytes32",
+              "name": "role"
+            },
+            {
+              "type": "address",
+              "name": "account"
+            }
+          ],
+          "outputs": [
+            {
+              "type": "bool",
+              "name": ""
+            }
+          ]
+        },
+        {
+          "type": "function",
+          "name": "legacyCommitmentsEnabled",
+          "constant": true,
+          "stateMutability": "view",
+          "payable": false,
+          "inputs": [],
+          "outputs": [
+            {
+              "type": "bool",
+              "name": ""
+            }
+          ]
+        },
+        {
+          "type": "function",
+          "name": "registerContractor",
+          "constant": false,
+          "payable": false,
+          "inputs": [
+            {
+              "type": "address",
+              "name": "contractor"
+            },
+            {
+              "type": "string",
+              "name": "registrationNumber"
+            }
+          ],
+          "outputs": []
+        },
+        {
+          "type": "function",
+          "name": "renounceRole",
+          "constant": false,
+          "payable": false,
+          "inputs": [
+            {
+              "type": "bytes32",
+              "name": "role"
+            },
+            {
+              "type": "address",
+              "name": "callerConfirmation"
+            }
+          ],
+          "outputs": []
+        },
+        {
+          "type": "function",
+          "name": "revealBid",
+          "constant": false,
+          "payable": false,
+          "inputs": [
+            {
+              "type": "uint256",
+              "name": "tenderId"
+            },
+            {
+              "type": "uint256",
+              "name": "bidAmountPaise"
+            },
+            {
+              "type": "bytes32",
+              "name": "nonce"
+            }
+          ],
+          "outputs": []
+        },
+        {
+          "type": "function",
+          "name": "revokeRole",
+          "constant": false,
+          "payable": false,
+          "inputs": [
+            {
+              "type": "bytes32",
+              "name": "role"
+            },
+            {
+              "type": "address",
+              "name": "account"
+            }
+          ],
+          "outputs": []
+        },
+        {
+          "type": "function",
+          "name": "setContractorBlacklist",
+          "constant": false,
+          "payable": false,
+          "inputs": [
+            {
+              "type": "address",
+              "name": "contractor"
+            },
+            {
+              "type": "bool",
+              "name": "blacklisted"
+            }
+          ],
+          "outputs": []
+        },
+        {
+          "type": "function",
+          "name": "setLegacyCommitmentsEnabled",
+          "constant": false,
+          "payable": false,
+          "inputs": [
+            {
+              "type": "bool",
+              "name": "enabled"
+            }
+          ],
+          "outputs": []
+        },
+        {
+          "type": "function",
+          "name": "setTenderManagement",
+          "constant": false,
+          "payable": false,
+          "inputs": [
+            {
+              "type": "address",
+              "name": "_tenderManagement"
+            }
+          ],
+          "outputs": []
+        },
+        {
+          "type": "function",
+          "name": "submitBidCommitment",
+          "constant": false,
+          "payable": false,
+          "inputs": [
+            {
+              "type": "uint256",
+              "name": "tenderId"
+            },
+            {
+              "type": "bytes32",
+              "name": "commitmentHash"
+            }
+          ],
+          "outputs": []
+        },
+        {
+          "type": "function",
+          "name": "submitBidCommitmentWithVersion",
+          "constant": false,
+          "payable": false,
+          "inputs": [
+            {
+              "type": "uint256",
+              "name": "tenderId"
+            },
+            {
+              "type": "bytes32",
+              "name": "commitmentHash"
+            },
+            {
+              "type": "uint8",
+              "name": "version"
+            }
+          ],
+          "outputs": []
+        },
+        {
+          "type": "function",
+          "name": "supportsInterface",
+          "constant": true,
+          "stateMutability": "view",
+          "payable": false,
+          "inputs": [
+            {
+              "type": "bytes4",
+              "name": "interfaceId"
+            }
+          ],
+          "outputs": [
+            {
+              "type": "bool",
+              "name": ""
+            }
+          ]
+        },
+        {
+          "type": "function",
+          "name": "tenderManagement",
+          "constant": true,
+          "stateMutability": "view",
+          "payable": false,
+          "inputs": [],
+          "outputs": [
+            {
+              "type": "address",
+              "name": ""
+            }
+          ]
+        }
+      ]
+    },
+    "MilestoneManagement": {
+      "address": "0x70d97c09F3527d9853318cD16E37E2E2e7d0C8bC",
+      "deployTxHash": "0xee8092445e68a8cb3f89b375938907deb1fafb8818d2e5eeffa93df64532b74c",
+      "blockNumber": 12283389,
+      "gasUsed": "14657016",
+      "abi": [
+        {
+          "type": "constructor",
+          "stateMutability": "undefined",
+          "payable": false,
+          "inputs": [
+            {
+              "type": "address",
+              "name": "rootAdmin"
+            }
+          ]
+        },
+        {
+          "type": "error",
+          "name": "AccessControlBadConfirmation",
+          "inputs": []
+        },
+        {
+          "type": "error",
+          "name": "AccessControlUnauthorizedAccount",
+          "inputs": [
+            {
+              "type": "address",
+              "name": "account"
+            },
+            {
+              "type": "bytes32",
+              "name": "neededRole"
+            }
+          ]
+        },
+        {
+          "type": "error",
+          "name": "ReentrancyGuardReentrantCall",
+          "inputs": []
+        },
+        {
+          "type": "event",
+          "anonymous": false,
+          "name": "EvidenceSubmitted",
+          "inputs": [
+            {
+              "type": "uint256",
+              "name": "milestoneId",
+              "indexed": true
+            },
+            {
+              "type": "bytes32",
+              "name": "evidenceHash",
+              "indexed": false
+            },
+            {
+              "type": "uint256",
+              "name": "timestamp",
+              "indexed": false
+            }
+          ]
+        },
+        {
+          "type": "event",
+          "anonymous": false,
+          "name": "FundManagementUpdated",
+          "inputs": [
+            {
+              "type": "address",
+              "name": "oldContract",
+              "indexed": true
+            },
+            {
+              "type": "address",
+              "name": "newContract",
+              "indexed": true
+            }
+          ]
+        },
+        {
+          "type": "event",
+          "anonymous": false,
+          "name": "MilestoneApproved",
+          "inputs": [
+            {
+              "type": "uint256",
+              "name": "milestoneId",
+              "indexed": true
+            },
+            {
+              "type": "address",
+              "name": "officer",
+              "indexed": true
+            },
+            {
+              "type": "uint256",
+              "name": "timestamp",
+              "indexed": false
+            }
+          ]
+        },
+        {
+          "type": "event",
+          "anonymous": false,
+          "name": "MilestoneCreated",
+          "inputs": [
+            {
+              "type": "uint256",
+              "name": "milestoneId",
+              "indexed": true
+            },
+            {
+              "type": "uint256",
+              "name": "projectId",
+              "indexed": true
+            },
+            {
+              "type": "uint256",
+              "name": "sequenceNumber",
+              "indexed": false
+            },
+            {
+              "type": "string",
+              "name": "title",
+              "indexed": false
+            },
+            {
+              "type": "uint256",
+              "name": "allocatedAmountPaise",
+              "indexed": false
+            }
+          ]
+        },
+        {
+          "type": "event",
+          "anonymous": false,
+          "name": "MilestoneInspected",
+          "inputs": [
+            {
+              "type": "uint256",
+              "name": "milestoneId",
+              "indexed": true
+            },
+            {
+              "type": "address",
+              "name": "engineer",
+              "indexed": true
+            },
+            {
+              "type": "bool",
+              "name": "passed",
+              "indexed": false
+            },
+            {
+              "type": "string",
+              "name": "remarks",
+              "indexed": false
+            },
+            {
+              "type": "uint256",
+              "name": "timestamp",
+              "indexed": false
+            }
+          ]
+        },
+        {
+          "type": "event",
+          "anonymous": false,
+          "name": "MilestoneRejected",
+          "inputs": [
+            {
+              "type": "uint256",
+              "name": "milestoneId",
+              "indexed": true
+            },
+            {
+              "type": "address",
+              "name": "officer",
+              "indexed": true
+            },
+            {
+              "type": "string",
+              "name": "reason",
+              "indexed": false
+            },
+            {
+              "type": "uint256",
+              "name": "timestamp",
+              "indexed": false
+            }
+          ]
+        },
+        {
+          "type": "event",
+          "anonymous": false,
+          "name": "MilestoneSettled",
+          "inputs": [
+            {
+              "type": "uint256",
+              "name": "milestoneId",
+              "indexed": true
+            },
+            {
+              "type": "uint256",
+              "name": "timestamp",
+              "indexed": false
+            }
+          ]
+        },
+        {
+          "type": "event",
+          "anonymous": false,
+          "name": "RoleAdminChanged",
+          "inputs": [
+            {
+              "type": "bytes32",
+              "name": "role",
+              "indexed": true
+            },
+            {
+              "type": "bytes32",
+              "name": "previousAdminRole",
+              "indexed": true
+            },
+            {
+              "type": "bytes32",
+              "name": "newAdminRole",
+              "indexed": true
+            }
+          ]
+        },
+        {
+          "type": "event",
+          "anonymous": false,
+          "name": "RoleGranted",
+          "inputs": [
+            {
+              "type": "bytes32",
+              "name": "role",
+              "indexed": true
+            },
+            {
+              "type": "address",
+              "name": "account",
+              "indexed": true
+            },
+            {
+              "type": "address",
+              "name": "sender",
+              "indexed": true
+            }
+          ]
+        },
+        {
+          "type": "event",
+          "anonymous": false,
+          "name": "RoleRevoked",
+          "inputs": [
+            {
+              "type": "bytes32",
+              "name": "role",
+              "indexed": true
+            },
+            {
+              "type": "address",
+              "name": "account",
+              "indexed": true
+            },
+            {
+              "type": "address",
+              "name": "sender",
+              "indexed": true
+            }
+          ]
+        },
+        {
+          "type": "function",
+          "name": "ADMIN_ROLE",
+          "constant": true,
+          "stateMutability": "view",
+          "payable": false,
+          "inputs": [],
+          "outputs": [
+            {
+              "type": "bytes32",
+              "name": ""
+            }
+          ]
+        },
+        {
+          "type": "function",
+          "name": "DEFAULT_ADMIN_ROLE",
+          "constant": true,
+          "stateMutability": "view",
+          "payable": false,
+          "inputs": [],
+          "outputs": [
+            {
+              "type": "bytes32",
+              "name": ""
+            }
+          ]
+        },
+        {
+          "type": "function",
+          "name": "DEPARTMENT_OFFICER_ROLE",
+          "constant": true,
+          "stateMutability": "view",
+          "payable": false,
+          "inputs": [],
+          "outputs": [
+            {
+              "type": "bytes32",
+              "name": ""
+            }
+          ]
+        },
+        {
+          "type": "function",
+          "name": "ENGINEER_ROLE",
+          "constant": true,
+          "stateMutability": "view",
+          "payable": false,
+          "inputs": [],
+          "outputs": [
+            {
+              "type": "bytes32",
+              "name": ""
+            }
+          ]
+        },
+        {
+          "type": "function",
+          "name": "approveMilestone",
+          "constant": false,
+          "payable": false,
+          "inputs": [
+            {
+              "type": "uint256",
+              "name": "milestoneId"
+            }
+          ],
+          "outputs": []
+        },
+        {
+          "type": "function",
+          "name": "createMilestone",
+          "constant": false,
+          "payable": false,
+          "inputs": [
+            {
+              "type": "uint256",
+              "name": "projectId"
+            },
+            {
+              "type": "uint256",
+              "name": "sequenceNumber"
+            },
+            {
+              "type": "string",
+              "name": "title"
+            },
+            {
+              "type": "uint256",
+              "name": "allocatedAmountPaise"
+            },
+            {
+              "type": "address",
+              "name": "contractor"
+            }
+          ],
+          "outputs": [
+            {
+              "type": "uint256",
+              "name": ""
+            }
+          ]
+        },
+        {
+          "type": "function",
+          "name": "fundManagementContract",
+          "constant": true,
+          "stateMutability": "view",
+          "payable": false,
+          "inputs": [],
+          "outputs": [
+            {
+              "type": "address",
+              "name": ""
+            }
+          ]
+        },
+        {
+          "type": "function",
+          "name": "getMilestone",
+          "constant": true,
+          "stateMutability": "view",
+          "payable": false,
+          "inputs": [
+            {
+              "type": "uint256",
+              "name": "milestoneId"
+            }
+          ],
+          "outputs": [
+            {
+              "type": "tuple",
+              "name": "",
+              "components": [
+                {
+                  "type": "uint256",
+                  "name": "id"
+                },
+                {
+                  "type": "uint256",
+                  "name": "projectId"
+                },
+                {
+                  "type": "uint256",
+                  "name": "sequenceNumber"
+                },
+                {
+                  "type": "string",
+                  "name": "title"
+                },
+                {
+                  "type": "uint256",
+                  "name": "allocatedAmountPaise"
+                },
+                {
+                  "type": "uint8",
+                  "name": "state"
+                },
+                {
+                  "type": "bytes32",
+                  "name": "evidenceHash"
+                },
+                {
+                  "type": "address",
+                  "name": "contractor"
+                },
+                {
+                  "type": "address",
+                  "name": "verifiedEngineer"
+                },
+                {
+                  "type": "address",
+                  "name": "approvedOfficer"
+                },
+                {
+                  "type": "uint256",
+                  "name": "submittedAt"
+                },
+                {
+                  "type": "uint256",
+                  "name": "inspectedAt"
+                },
+                {
+                  "type": "uint256",
+                  "name": "approvedAt"
+                },
+                {
+                  "type": "string",
+                  "name": "inspectionRemarks"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "function",
+          "name": "getProjectMilestones",
+          "constant": true,
+          "stateMutability": "view",
+          "payable": false,
+          "inputs": [
+            {
+              "type": "uint256",
+              "name": "projectId"
+            }
+          ],
+          "outputs": [
+            {
+              "type": "uint256[]",
+              "name": ""
+            }
+          ]
+        },
+        {
+          "type": "function",
+          "name": "getRoleAdmin",
+          "constant": true,
+          "stateMutability": "view",
+          "payable": false,
+          "inputs": [
+            {
+              "type": "bytes32",
+              "name": "role"
+            }
+          ],
+          "outputs": [
+            {
+              "type": "bytes32",
+              "name": ""
+            }
+          ]
+        },
+        {
+          "type": "function",
+          "name": "grantRole",
+          "constant": false,
+          "payable": false,
+          "inputs": [
+            {
+              "type": "bytes32",
+              "name": "role"
+            },
+            {
+              "type": "address",
+              "name": "account"
+            }
+          ],
+          "outputs": []
+        },
+        {
+          "type": "function",
+          "name": "hasRole",
+          "constant": true,
+          "stateMutability": "view",
+          "payable": false,
+          "inputs": [
+            {
+              "type": "bytes32",
+              "name": "role"
+            },
+            {
+              "type": "address",
+              "name": "account"
+            }
+          ],
+          "outputs": [
+            {
+              "type": "bool",
+              "name": ""
+            }
+          ]
+        },
+        {
+          "type": "function",
+          "name": "markMilestoneSettled",
+          "constant": false,
+          "payable": false,
+          "inputs": [
+            {
+              "type": "uint256",
+              "name": "milestoneId"
+            }
+          ],
+          "outputs": []
+        },
+        {
+          "type": "function",
+          "name": "rejectMilestone",
+          "constant": false,
+          "payable": false,
+          "inputs": [
+            {
+              "type": "uint256",
+              "name": "milestoneId"
+            },
+            {
+              "type": "string",
+              "name": "reason"
+            }
+          ],
+          "outputs": []
+        },
+        {
+          "type": "function",
+          "name": "renounceRole",
+          "constant": false,
+          "payable": false,
+          "inputs": [
+            {
+              "type": "bytes32",
+              "name": "role"
+            },
+            {
+              "type": "address",
+              "name": "callerConfirmation"
+            }
+          ],
+          "outputs": []
+        },
+        {
+          "type": "function",
+          "name": "revokeRole",
+          "constant": false,
+          "payable": false,
+          "inputs": [
+            {
+              "type": "bytes32",
+              "name": "role"
+            },
+            {
+              "type": "address",
+              "name": "account"
+            }
+          ],
+          "outputs": []
+        },
+        {
+          "type": "function",
+          "name": "setFundManagementContract",
+          "constant": false,
+          "payable": false,
+          "inputs": [
+            {
+              "type": "address",
+              "name": "_fundManagement"
+            }
+          ],
+          "outputs": []
+        },
+        {
+          "type": "function",
+          "name": "submitEvidenceHash",
+          "constant": false,
+          "payable": false,
+          "inputs": [
+            {
+              "type": "uint256",
+              "name": "milestoneId"
+            },
+            {
+              "type": "bytes32",
+              "name": "evidenceHash"
+            }
+          ],
+          "outputs": []
+        },
+        {
+          "type": "function",
+          "name": "supportsInterface",
+          "constant": true,
+          "stateMutability": "view",
+          "payable": false,
+          "inputs": [
+            {
+              "type": "bytes4",
+              "name": "interfaceId"
+            }
+          ],
+          "outputs": [
+            {
+              "type": "bool",
+              "name": ""
+            }
+          ]
+        },
+        {
+          "type": "function",
+          "name": "verifyMilestone",
+          "constant": false,
+          "payable": false,
+          "inputs": [
+            {
+              "type": "uint256",
+              "name": "milestoneId"
+            },
+            {
+              "type": "bool",
+              "name": "passed"
+            },
+            {
+              "type": "string",
+              "name": "remarks"
+            }
+          ],
+          "outputs": []
+        }
+      ]
+    },
+    "FundManagement": {
+      "address": "0x9b051130A43850B9E9e5d239cDbCa0c01D0Bac9a",
+      "deployTxHash": "0xa2a45052cddf0562e6ff76a3e9a73a2da2942c66206aef9ff0fd30fc9500f252",
+      "blockNumber": 12283391,
+      "gasUsed": "17293338",
+      "abi": [
+        {
+          "type": "constructor",
+          "stateMutability": "undefined",
+          "payable": false,
+          "inputs": [
+            {
+              "type": "address",
+              "name": "rootAdmin"
+            }
+          ]
+        },
+        {
+          "type": "error",
+          "name": "AccessControlBadConfirmation",
+          "inputs": []
+        },
+        {
+          "type": "error",
+          "name": "AccessControlUnauthorizedAccount",
+          "inputs": [
+            {
+              "type": "address",
+              "name": "account"
+            },
+            {
+              "type": "bytes32",
+              "name": "neededRole"
+            }
+          ]
+        },
+        {
+          "type": "error",
+          "name": "ReentrancyGuardReentrantCall",
+          "inputs": []
+        },
+        {
+          "type": "event",
+          "anonymous": false,
+          "name": "BudgetAllocated",
+          "inputs": [
+            {
+              "type": "uint256",
+              "name": "projectId",
+              "indexed": true
+            },
+            {
+              "type": "uint256",
+              "name": "totalBudgetPaise",
+              "indexed": false
+            },
+            {
+              "type": "uint256",
+              "name": "timestamp",
+              "indexed": false
+            }
+          ]
+        },
+        {
+          "type": "event",
+          "anonymous": false,
+          "name": "MilestoneManagementUpdated",
+          "inputs": [
+            {
+              "type": "address",
+              "name": "oldContract",
+              "indexed": true
+            },
+            {
+              "type": "address",
+              "name": "newContract",
+              "indexed": true
+            }
+          ]
+        },
+        {
+          "type": "event",
+          "anonymous": false,
+          "name": "PaymentApproved",
+          "inputs": [
+            {
+              "type": "uint256",
+              "name": "paymentId",
+              "indexed": true
+            },
+            {
+              "type": "address",
+              "name": "financeOfficer",
+              "indexed": true
+            },
+            {
+              "type": "uint256",
+              "name": "timestamp",
+              "indexed": false
+            }
+          ]
+        },
+        {
+          "type": "event",
+          "anonymous": false,
+          "name": "PaymentFirstApproval",
+          "inputs": [
+            {
+              "type": "uint256",
+              "name": "paymentId",
+              "indexed": true
+            },
+            {
+              "type": "address",
+              "name": "financeOfficer",
+              "indexed": true
+            },
+            {
+              "type": "uint256",
+              "name": "timestamp",
+              "indexed": false
+            }
+          ]
+        },
+        {
+          "type": "event",
+          "anonymous": false,
+          "name": "PaymentRejected",
+          "inputs": [
+            {
+              "type": "uint256",
+              "name": "paymentId",
+              "indexed": true
+            },
+            {
+              "type": "string",
+              "name": "reason",
+              "indexed": false
+            },
+            {
+              "type": "uint256",
+              "name": "timestamp",
+              "indexed": false
+            }
+          ]
+        },
+        {
+          "type": "event",
+          "anonymous": false,
+          "name": "PaymentRequested",
+          "inputs": [
+            {
+              "type": "uint256",
+              "name": "paymentId",
+              "indexed": true
+            },
+            {
+              "type": "uint256",
+              "name": "projectId",
+              "indexed": true
+            },
+            {
+              "type": "uint256",
+              "name": "milestoneId",
+              "indexed": true
+            },
+            {
+              "type": "uint256",
+              "name": "amountPaise",
+              "indexed": false
+            },
+            {
+              "type": "address",
+              "name": "contractor",
+              "indexed": false
+            }
+          ]
+        },
+        {
+          "type": "event",
+          "anonymous": false,
+          "name": "PaymentSettlementConfirmed",
+          "inputs": [
+            {
+              "type": "uint256",
+              "name": "paymentId",
+              "indexed": true
+            },
+            {
+              "type": "string",
+              "name": "externalBankReference",
+              "indexed": false
+            },
+            {
+              "type": "bool",
+              "name": "isSimulated",
+              "indexed": false
+            },
+            {
+              "type": "uint256",
+              "name": "timestamp",
+              "indexed": false
+            }
+          ]
+        },
+        {
+          "type": "event",
+          "anonymous": false,
+          "name": "RoleAdminChanged",
+          "inputs": [
+            {
+              "type": "bytes32",
+              "name": "role",
+              "indexed": true
+            },
+            {
+              "type": "bytes32",
+              "name": "previousAdminRole",
+              "indexed": true
+            },
+            {
+              "type": "bytes32",
+              "name": "newAdminRole",
+              "indexed": true
+            }
+          ]
+        },
+        {
+          "type": "event",
+          "anonymous": false,
+          "name": "RoleGranted",
+          "inputs": [
+            {
+              "type": "bytes32",
+              "name": "role",
+              "indexed": true
+            },
+            {
+              "type": "address",
+              "name": "account",
+              "indexed": true
+            },
+            {
+              "type": "address",
+              "name": "sender",
+              "indexed": true
+            }
+          ]
+        },
+        {
+          "type": "event",
+          "anonymous": false,
+          "name": "RoleRevoked",
+          "inputs": [
+            {
+              "type": "bytes32",
+              "name": "role",
+              "indexed": true
+            },
+            {
+              "type": "address",
+              "name": "account",
+              "indexed": true
+            },
+            {
+              "type": "address",
+              "name": "sender",
+              "indexed": true
+            }
+          ]
+        },
+        {
+          "type": "function",
+          "name": "ADMIN_ROLE",
+          "constant": true,
+          "stateMutability": "view",
+          "payable": false,
+          "inputs": [],
+          "outputs": [
+            {
+              "type": "bytes32",
+              "name": ""
+            }
+          ]
+        },
+        {
+          "type": "function",
+          "name": "DEFAULT_ADMIN_ROLE",
+          "constant": true,
+          "stateMutability": "view",
+          "payable": false,
+          "inputs": [],
+          "outputs": [
+            {
+              "type": "bytes32",
+              "name": ""
+            }
+          ]
+        },
+        {
+          "type": "function",
+          "name": "DEPARTMENT_OFFICER_ROLE",
+          "constant": true,
+          "stateMutability": "view",
+          "payable": false,
+          "inputs": [],
+          "outputs": [
+            {
+              "type": "bytes32",
+              "name": ""
+            }
+          ]
+        },
+        {
+          "type": "function",
+          "name": "FINANCE_OFFICER_ROLE",
+          "constant": true,
+          "stateMutability": "view",
+          "payable": false,
+          "inputs": [],
+          "outputs": [
+            {
+              "type": "bytes32",
+              "name": ""
+            }
+          ]
+        },
+        {
+          "type": "function",
+          "name": "allocateBudget",
+          "constant": false,
+          "payable": false,
+          "inputs": [
+            {
+              "type": "uint256",
+              "name": "projectId"
+            },
+            {
+              "type": "uint256",
+              "name": "totalBudgetPaise"
+            }
+          ],
+          "outputs": []
+        },
+        {
+          "type": "function",
+          "name": "approvePayment",
+          "constant": false,
+          "payable": false,
+          "inputs": [
+            {
+              "type": "uint256",
+              "name": "paymentId"
+            }
+          ],
+          "outputs": []
+        },
+        {
+          "type": "function",
+          "name": "confirmPaymentSettlement",
+          "constant": false,
+          "payable": false,
+          "inputs": [
+            {
+              "type": "uint256",
+              "name": "paymentId"
+            },
+            {
+              "type": "string",
+              "name": "externalBankReference"
+            },
+            {
+              "type": "bool",
+              "name": "isSimulated"
+            }
+          ],
+          "outputs": []
+        },
+        {
+          "type": "function",
+          "name": "getPaymentHistory",
+          "constant": true,
+          "stateMutability": "view",
+          "payable": false,
+          "inputs": [
+            {
+              "type": "uint256",
+              "name": "projectId"
+            }
+          ],
+          "outputs": [
+            {
+              "type": "uint256[]",
+              "name": ""
+            }
+          ]
+        },
+        {
+          "type": "function",
+          "name": "getRemainingBudget",
+          "constant": true,
+          "stateMutability": "view",
+          "payable": false,
+          "inputs": [
+            {
+              "type": "uint256",
+              "name": "projectId"
+            }
+          ],
+          "outputs": [
+            {
+              "type": "uint256",
+              "name": ""
+            }
+          ]
+        },
+        {
+          "type": "function",
+          "name": "getRoleAdmin",
+          "constant": true,
+          "stateMutability": "view",
+          "payable": false,
+          "inputs": [
+            {
+              "type": "bytes32",
+              "name": "role"
+            }
+          ],
+          "outputs": [
+            {
+              "type": "bytes32",
+              "name": ""
+            }
+          ]
+        },
+        {
+          "type": "function",
+          "name": "grantRole",
+          "constant": false,
+          "payable": false,
+          "inputs": [
+            {
+              "type": "bytes32",
+              "name": "role"
+            },
+            {
+              "type": "address",
+              "name": "account"
+            }
+          ],
+          "outputs": []
+        },
+        {
+          "type": "function",
+          "name": "hasApprovedPayment",
+          "constant": true,
+          "stateMutability": "view",
+          "payable": false,
+          "inputs": [
+            {
+              "type": "uint256",
+              "name": ""
+            },
+            {
+              "type": "address",
+              "name": ""
+            }
+          ],
+          "outputs": [
+            {
+              "type": "bool",
+              "name": ""
+            }
+          ]
+        },
+        {
+          "type": "function",
+          "name": "hasRole",
+          "constant": true,
+          "stateMutability": "view",
+          "payable": false,
+          "inputs": [
+            {
+              "type": "bytes32",
+              "name": "role"
+            },
+            {
+              "type": "address",
+              "name": "account"
+            }
+          ],
+          "outputs": [
+            {
+              "type": "bool",
+              "name": ""
+            }
+          ]
+        },
+        {
+          "type": "function",
+          "name": "milestoneManagement",
+          "constant": true,
+          "stateMutability": "view",
+          "payable": false,
+          "inputs": [],
+          "outputs": [
+            {
+              "type": "address",
+              "name": ""
+            }
+          ]
+        },
+        {
+          "type": "function",
+          "name": "milestoneToPayment",
+          "constant": true,
+          "stateMutability": "view",
+          "payable": false,
+          "inputs": [
+            {
+              "type": "uint256",
+              "name": ""
+            }
+          ],
+          "outputs": [
+            {
+              "type": "uint256",
+              "name": ""
+            }
+          ]
+        },
+        {
+          "type": "function",
+          "name": "payments",
+          "constant": true,
+          "stateMutability": "view",
+          "payable": false,
+          "inputs": [
+            {
+              "type": "uint256",
+              "name": ""
+            }
+          ],
+          "outputs": [
+            {
+              "type": "uint256",
+              "name": "id"
+            },
+            {
+              "type": "uint256",
+              "name": "projectId"
+            },
+            {
+              "type": "uint256",
+              "name": "milestoneId"
+            },
+            {
+              "type": "uint256",
+              "name": "amountPaise"
+            },
+            {
+              "type": "address",
+              "name": "contractor"
+            },
+            {
+              "type": "uint8",
+              "name": "state"
+            },
+            {
+              "type": "address",
+              "name": "requestedBy"
+            },
+            {
+              "type": "address",
+              "name": "firstApprover"
+            },
+            {
+              "type": "address",
+              "name": "approvedBy"
+            },
+            {
+              "type": "uint8",
+              "name": "approvalCount"
+            },
+            {
+              "type": "uint256",
+              "name": "requestedAt"
+            },
+            {
+              "type": "uint256",
+              "name": "approvedAt"
+            },
+            {
+              "type": "uint256",
+              "name": "settledAt"
+            },
+            {
+              "type": "string",
+              "name": "externalBankReference"
+            },
+            {
+              "type": "bool",
+              "name": "isSimulated"
+            }
+          ]
+        },
+        {
+          "type": "function",
+          "name": "projectBudgets",
+          "constant": true,
+          "stateMutability": "view",
+          "payable": false,
+          "inputs": [
+            {
+              "type": "uint256",
+              "name": ""
+            }
+          ],
+          "outputs": [
+            {
+              "type": "uint256",
+              "name": "totalBudgetPaise"
+            },
+            {
+              "type": "uint256",
+              "name": "totalRequestedPaise"
+            },
+            {
+              "type": "uint256",
+              "name": "totalApprovedPaise"
+            },
+            {
+              "type": "uint256",
+              "name": "totalSettledPaise"
+            },
+            {
+              "type": "bool",
+              "name": "isAllocated"
+            }
+          ]
+        },
+        {
+          "type": "function",
+          "name": "rejectPayment",
+          "constant": false,
+          "payable": false,
+          "inputs": [
+            {
+              "type": "uint256",
+              "name": "paymentId"
+            },
+            {
+              "type": "string",
+              "name": "reason"
+            }
+          ],
+          "outputs": []
+        },
+        {
+          "type": "function",
+          "name": "renounceRole",
+          "constant": false,
+          "payable": false,
+          "inputs": [
+            {
+              "type": "bytes32",
+              "name": "role"
+            },
+            {
+              "type": "address",
+              "name": "callerConfirmation"
+            }
+          ],
+          "outputs": []
+        },
+        {
+          "type": "function",
+          "name": "requestPayment",
+          "constant": false,
+          "payable": false,
+          "inputs": [
+            {
+              "type": "uint256",
+              "name": "projectId"
+            },
+            {
+              "type": "uint256",
+              "name": "milestoneId"
+            },
+            {
+              "type": "uint256",
+              "name": "amountPaise"
+            },
+            {
+              "type": "address",
+              "name": "contractor"
+            }
+          ],
+          "outputs": [
+            {
+              "type": "uint256",
+              "name": ""
+            }
+          ]
+        },
+        {
+          "type": "function",
+          "name": "revokeRole",
+          "constant": false,
+          "payable": false,
+          "inputs": [
+            {
+              "type": "bytes32",
+              "name": "role"
+            },
+            {
+              "type": "address",
+              "name": "account"
+            }
+          ],
+          "outputs": []
+        },
+        {
+          "type": "function",
+          "name": "setMilestoneManagement",
+          "constant": false,
+          "payable": false,
+          "inputs": [
+            {
+              "type": "address",
+              "name": "_milestoneManagement"
+            }
+          ],
+          "outputs": []
+        },
+        {
+          "type": "function",
+          "name": "supportsInterface",
+          "constant": true,
+          "stateMutability": "view",
+          "payable": false,
+          "inputs": [
+            {
+              "type": "bytes4",
+              "name": "interfaceId"
+            }
+          ],
+          "outputs": [
+            {
+              "type": "bool",
+              "name": ""
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "deployed": true,
+  "networks": {
+    "11155111": {
+      "network": "sepolia",
+      "chainId": "11155111",
+      "deployer": "0xcb6e75935B5CA6203bd1fbe7Eff2876F421a9163",
+      "rootAdmin": "0xcb6e75935B5CA6203bd1fbe7Eff2876F421a9163",
+      "operationalRoles": {
+        "departmentOfficer": "0xb3E0c4B020a07CbF73ee530363e4DdC2603d7b37",
+        "engineer": "0x0a44862E07588fd8A0d1CA053680ba7C81b82a44",
+        "financeApprover1": "0x4fbb330589aA40f1d3718540E4f2A33fA2A00035",
+        "financeApprover2": "0xdA7e040e30e62D1bCdb26b358404d29C246409fc"
+      },
+      "crossContractWiring": {
+        "biddingSystemToTenderManagement": "0x67F97d7F5751dAAb663eaA187aeAFBA7D2ADB653",
+        "fundManagementToMilestoneManagement": "0x70d97c09F3527d9853318cD16E37E2E2e7d0C8bC",
+        "milestoneManagementAuthorizedFundManagement": "0x9b051130A43850B9E9e5d239cDbCa0c01D0Bac9a"
+      },
+      "timestamp": "2026-12-06T17:54:29.832Z",
+      "contracts": {
+        "TenderManagement": {
+          "address": "0x67F97d7F5751dAAb663eaA187aeAFBA7D2ADB653",
+          "deployTxHash": "0x756bafa8d84273a3b71f51a84c7186090b2bd2bf9f71edaaeda8e1f47888aaee",
+          "blockNumber": 12283385,
+          "gasUsed": "10281506",
+          "abi": [
+            {
+              "type": "constructor",
+              "stateMutability": "undefined",
+              "payable": false,
+              "inputs": [
+                {
+                  "type": "address",
+                  "name": "rootAdmin"
+                }
+              ]
+            },
+            {
+              "type": "error",
+              "name": "AccessControlBadConfirmation",
+              "inputs": []
+            },
+            {
+              "type": "error",
+              "name": "AccessControlUnauthorizedAccount",
+              "inputs": [
+                {
+                  "type": "address",
+                  "name": "account"
+                },
+                {
+                  "type": "bytes32",
+                  "name": "neededRole"
+                }
+              ]
+            },
+            {
+              "type": "error",
+              "name": "EnforcedPause",
+              "inputs": []
+            },
+            {
+              "type": "error",
+              "name": "ExpectedPause",
+              "inputs": []
+            },
+            {
+              "type": "error",
+              "name": "ReentrancyGuardReentrantCall",
+              "inputs": []
+            },
+            {
+              "type": "event",
+              "anonymous": false,
+              "name": "Paused",
+              "inputs": [
+                {
+                  "type": "address",
+                  "name": "account",
+                  "indexed": false
+                }
+              ]
+            },
+            {
+              "type": "event",
+              "anonymous": false,
+              "name": "RoleAdminChanged",
+              "inputs": [
+                {
+                  "type": "bytes32",
+                  "name": "role",
+                  "indexed": true
+                },
+                {
+                  "type": "bytes32",
+                  "name": "previousAdminRole",
+                  "indexed": true
+                },
+                {
+                  "type": "bytes32",
+                  "name": "newAdminRole",
+                  "indexed": true
+                }
+              ]
+            },
+            {
+              "type": "event",
+              "anonymous": false,
+              "name": "RoleGranted",
+              "inputs": [
+                {
+                  "type": "bytes32",
+                  "name": "role",
+                  "indexed": true
+                },
+                {
+                  "type": "address",
+                  "name": "account",
+                  "indexed": true
+                },
+                {
+                  "type": "address",
+                  "name": "sender",
+                  "indexed": true
+                }
+              ]
+            },
+            {
+              "type": "event",
+              "anonymous": false,
+              "name": "RoleRevoked",
+              "inputs": [
+                {
+                  "type": "bytes32",
+                  "name": "role",
+                  "indexed": true
+                },
+                {
+                  "type": "address",
+                  "name": "account",
+                  "indexed": true
+                },
+                {
+                  "type": "address",
+                  "name": "sender",
+                  "indexed": true
+                }
+              ]
+            },
+            {
+              "type": "event",
+              "anonymous": false,
+              "name": "TenderAwarded",
+              "inputs": [
+                {
+                  "type": "uint256",
+                  "name": "tenderId",
+                  "indexed": true
+                },
+                {
+                  "type": "address",
+                  "name": "contractor",
+                  "indexed": true
+                },
+                {
+                  "type": "uint256",
+                  "name": "awardedAmountPaise",
+                  "indexed": false
+                },
+                {
+                  "type": "uint256",
+                  "name": "timestamp",
+                  "indexed": false
+                }
+              ]
+            },
+            {
+              "type": "event",
+              "anonymous": false,
+              "name": "TenderCancelled",
+              "inputs": [
+                {
+                  "type": "uint256",
+                  "name": "tenderId",
+                  "indexed": true
+                },
+                {
+                  "type": "string",
+                  "name": "reason",
+                  "indexed": false
+                },
+                {
+                  "type": "uint256",
+                  "name": "timestamp",
+                  "indexed": false
+                }
+              ]
+            },
+            {
+              "type": "event",
+              "anonymous": false,
+              "name": "TenderClosed",
+              "inputs": [
+                {
+                  "type": "uint256",
+                  "name": "tenderId",
+                  "indexed": true
+                },
+                {
+                  "type": "uint256",
+                  "name": "timestamp",
+                  "indexed": false
+                }
+              ]
+            },
+            {
+              "type": "event",
+              "anonymous": false,
+              "name": "TenderCreated",
+              "inputs": [
+                {
+                  "type": "uint256",
+                  "name": "tenderId",
+                  "indexed": true
+                },
+                {
+                  "type": "string",
+                  "name": "tenderNumber",
+                  "indexed": false
+                },
+                {
+                  "type": "string",
+                  "name": "title",
+                  "indexed": false
+                },
+                {
+                  "type": "uint256",
+                  "name": "estimatedBudgetPaise",
+                  "indexed": false
+                },
+                {
+                  "type": "uint256",
+                  "name": "bidClosingTime",
+                  "indexed": false
+                },
+                {
+                  "type": "address",
+                  "name": "creator",
+                  "indexed": true
+                }
+              ]
+            },
+            {
+              "type": "event",
+              "anonymous": false,
+              "name": "TenderPublished",
+              "inputs": [
+                {
+                  "type": "uint256",
+                  "name": "tenderId",
+                  "indexed": true
+                },
+                {
+                  "type": "uint256",
+                  "name": "timestamp",
+                  "indexed": false
+                }
+              ]
+            },
+            {
+              "type": "event",
+              "anonymous": false,
+              "name": "Unpaused",
+              "inputs": [
+                {
+                  "type": "address",
+                  "name": "account",
+                  "indexed": false
+                }
+              ]
+            },
+            {
+              "type": "function",
+              "name": "ADMIN_ROLE",
+              "constant": true,
+              "stateMutability": "view",
+              "payable": false,
+              "inputs": [],
+              "outputs": [
+                {
+                  "type": "bytes32",
+                  "name": ""
+                }
+              ]
+            },
+            {
+              "type": "function",
+              "name": "DEFAULT_ADMIN_ROLE",
+              "constant": true,
+              "stateMutability": "view",
+              "payable": false,
+              "inputs": [],
+              "outputs": [
+                {
+                  "type": "bytes32",
+                  "name": ""
+                }
+              ]
+            },
+            {
+              "type": "function",
+              "name": "DEPARTMENT_OFFICER_ROLE",
+              "constant": true,
+              "stateMutability": "view",
+              "payable": false,
+              "inputs": [],
+              "outputs": [
+                {
+                  "type": "bytes32",
+                  "name": ""
+                }
+              ]
+            },
+            {
+              "type": "function",
+              "name": "cancelTender",
+              "constant": false,
+              "payable": false,
+              "inputs": [
+                {
+                  "type": "uint256",
+                  "name": "tenderId"
+                },
+                {
+                  "type": "string",
+                  "name": "reason"
+                }
+              ],
+              "outputs": []
+            },
+            {
+              "type": "function",
+              "name": "closeTender",
+              "constant": false,
+              "payable": false,
+              "inputs": [
+                {
+                  "type": "uint256",
+                  "name": "tenderId"
+                }
+              ],
+              "outputs": []
+            },
+            {
+              "type": "function",
+              "name": "createTender",
+              "constant": false,
+              "payable": false,
+              "inputs": [
+                {
+                  "type": "string",
+                  "name": "tenderNumber"
+                },
+                {
+                  "type": "string",
+                  "name": "title"
+                },
+                {
+                  "type": "uint256",
+                  "name": "estimatedBudgetPaise"
+                },
+                {
+                  "type": "uint256",
+                  "name": "bidClosingTime"
+                }
+              ],
+              "outputs": [
+                {
+                  "type": "uint256",
+                  "name": ""
+                }
+              ]
+            },
+            {
+              "type": "function",
+              "name": "getRoleAdmin",
+              "constant": true,
+              "stateMutability": "view",
+              "payable": false,
+              "inputs": [
+                {
+                  "type": "bytes32",
+                  "name": "role"
+                }
+              ],
+              "outputs": [
+                {
+                  "type": "bytes32",
+                  "name": ""
+                }
+              ]
+            },
+            {
+              "type": "function",
+              "name": "getTender",
+              "constant": true,
+              "stateMutability": "view",
+              "payable": false,
+              "inputs": [
+                {
+                  "type": "uint256",
+                  "name": "tenderId"
+                }
+              ],
+              "outputs": [
+                {
+                  "type": "tuple",
+                  "name": "",
+                  "components": [
+                    {
+                      "type": "uint256",
+                      "name": "id"
+                    },
+                    {
+                      "type": "string",
+                      "name": "tenderNumber"
+                    },
+                    {
+                      "type": "string",
+                      "name": "title"
+                    },
+                    {
+                      "type": "uint256",
+                      "name": "estimatedBudgetPaise"
+                    },
+                    {
+                      "type": "uint256",
+                      "name": "createdAt"
+                    },
+                    {
+                      "type": "uint256",
+                      "name": "bidClosingTime"
+                    },
+                    {
+                      "type": "uint8",
+                      "name": "status"
+                    },
+                    {
+                      "type": "address",
+                      "name": "awardedContractor"
+                    },
+                    {
+                      "type": "uint256",
+                      "name": "awardedAmountPaise"
+                    },
+                    {
+                      "type": "address",
+                      "name": "creator"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "function",
+              "name": "getTenderCount",
+              "constant": true,
+              "stateMutability": "view",
+              "payable": false,
+              "inputs": [],
+              "outputs": [
+                {
+                  "type": "uint256",
+                  "name": ""
+                }
+              ]
+            },
+            {
+              "type": "function",
+              "name": "grantRole",
+              "constant": false,
+              "payable": false,
+              "inputs": [
+                {
+                  "type": "bytes32",
+                  "name": "role"
+                },
+                {
+                  "type": "address",
+                  "name": "account"
+                }
+              ],
+              "outputs": []
+            },
+            {
+              "type": "function",
+              "name": "hasRole",
+              "constant": true,
+              "stateMutability": "view",
+              "payable": false,
+              "inputs": [
+                {
+                  "type": "bytes32",
+                  "name": "role"
+                },
+                {
+                  "type": "address",
+                  "name": "account"
+                }
+              ],
+              "outputs": [
+                {
+                  "type": "bool",
+                  "name": ""
+                }
+              ]
+            },
+            {
+              "type": "function",
+              "name": "pause",
+              "constant": false,
+              "payable": false,
+              "inputs": [],
+              "outputs": []
+            },
+            {
+              "type": "function",
+              "name": "paused",
+              "constant": true,
+              "stateMutability": "view",
+              "payable": false,
+              "inputs": [],
+              "outputs": [
+                {
+                  "type": "bool",
+                  "name": ""
+                }
+              ]
+            },
+            {
+              "type": "function",
+              "name": "publishTender",
+              "constant": false,
+              "payable": false,
+              "inputs": [
+                {
+                  "type": "uint256",
+                  "name": "tenderId"
+                }
+              ],
+              "outputs": []
+            },
+            {
+              "type": "function",
+              "name": "recordAward",
+              "constant": false,
+              "payable": false,
+              "inputs": [
+                {
+                  "type": "uint256",
+                  "name": "tenderId"
+                },
+                {
+                  "type": "address",
+                  "name": "contractor"
+                },
+                {
+                  "type": "uint256",
+                  "name": "awardedAmountPaise"
+                }
+              ],
+              "outputs": []
+            },
+            {
+              "type": "function",
+              "name": "renounceRole",
+              "constant": false,
+              "payable": false,
+              "inputs": [
+                {
+                  "type": "bytes32",
+                  "name": "role"
+                },
+                {
+                  "type": "address",
+                  "name": "callerConfirmation"
+                }
+              ],
+              "outputs": []
+            },
+            {
+              "type": "function",
+              "name": "revokeRole",
+              "constant": false,
+              "payable": false,
+              "inputs": [
+                {
+                  "type": "bytes32",
+                  "name": "role"
+                },
+                {
+                  "type": "address",
+                  "name": "account"
+                }
+              ],
+              "outputs": []
+            },
+            {
+              "type": "function",
+              "name": "supportsInterface",
+              "constant": true,
+              "stateMutability": "view",
+              "payable": false,
+              "inputs": [
+                {
+                  "type": "bytes4",
+                  "name": "interfaceId"
+                }
+              ],
+              "outputs": [
+                {
+                  "type": "bool",
+                  "name": ""
+                }
+              ]
+            },
+            {
+              "type": "function",
+              "name": "unpause",
+              "constant": false,
+              "payable": false,
+              "inputs": [],
+              "outputs": []
+            }
+          ]
+        },
+        "BiddingSystem": {
+          "address": "0x742A6fd2979d193dF4dc74b9688b875AD49d3B39",
+          "deployTxHash": "0x87778c2009ad0b9b4d3cf4e5ee60fead72a9c3eeda6fe195c0713d348ce71690",
+          "blockNumber": 12283387,
+          "gasUsed": "14739501",
+          "abi": [
+            {
+              "type": "constructor",
+              "stateMutability": "undefined",
+              "payable": false,
+              "inputs": [
+                {
+                  "type": "address",
+                  "name": "rootAdmin"
+                }
+              ]
+            },
+            {
+              "type": "error",
+              "name": "AccessControlBadConfirmation",
+              "inputs": []
+            },
+            {
+              "type": "error",
+              "name": "AccessControlUnauthorizedAccount",
+              "inputs": [
+                {
+                  "type": "address",
+                  "name": "account"
+                },
+                {
+                  "type": "bytes32",
+                  "name": "neededRole"
+                }
+              ]
+            },
+            {
+              "type": "error",
+              "name": "ReentrancyGuardReentrantCall",
+              "inputs": []
+            },
+            {
+              "type": "event",
+              "anonymous": false,
+              "name": "BidCommitmentSubmitted",
+              "inputs": [
+                {
+                  "type": "uint256",
+                  "name": "tenderId",
+                  "indexed": true
+                },
+                {
+                  "type": "address",
+                  "name": "contractor",
+                  "indexed": true
+                },
+                {
+                  "type": "bytes32",
+                  "name": "commitmentHash",
+                  "indexed": false
+                },
+                {
+                  "type": "uint256",
+                  "name": "timestamp",
+                  "indexed": false
+                }
+              ]
+            },
+            {
+              "type": "event",
+              "anonymous": false,
+              "name": "BidCommitmentVersionRecorded",
+              "inputs": [
+                {
+                  "type": "uint256",
+                  "name": "tenderId",
+                  "indexed": true
+                },
+                {
+                  "type": "address",
+                  "name": "contractor",
+                  "indexed": true
+                },
+                {
+                  "type": "uint8",
+                  "name": "version",
+                  "indexed": false
+                }
+              ]
+            },
+            {
+              "type": "event",
+              "anonymous": false,
+              "name": "BidRevealed",
+              "inputs": [
+                {
+                  "type": "uint256",
+                  "name": "tenderId",
+                  "indexed": true
+                },
+                {
+                  "type": "address",
+                  "name": "contractor",
+                  "indexed": true
+                },
+                {
+                  "type": "uint256",
+                  "name": "amountPaise",
+                  "indexed": false
+                },
+                {
+                  "type": "uint256",
+                  "name": "timestamp",
+                  "indexed": false
+                }
+              ]
+            },
+            {
+              "type": "event",
+              "anonymous": false,
+              "name": "BidStatusUpdated",
+              "inputs": [
+                {
+                  "type": "uint256",
+                  "name": "tenderId",
+                  "indexed": true
+                },
+                {
+                  "type": "address",
+                  "name": "contractor",
+                  "indexed": true
+                },
+                {
+                  "type": "uint8",
+                  "name": "state",
+                  "indexed": false
+                }
+              ]
+            },
+            {
+              "type": "event",
+              "anonymous": false,
+              "name": "ContractorBlacklisted",
+              "inputs": [
+                {
+                  "type": "address",
+                  "name": "contractor",
+                  "indexed": true
+                },
+                {
+                  "type": "bool",
+                  "name": "status",
+                  "indexed": false
+                }
+              ]
+            },
+            {
+              "type": "event",
+              "anonymous": false,
+              "name": "ContractorRegistered",
+              "inputs": [
+                {
+                  "type": "address",
+                  "name": "contractor",
+                  "indexed": true
+                },
+                {
+                  "type": "string",
+                  "name": "registrationNumber",
+                  "indexed": false
+                }
+              ]
+            },
+            {
+              "type": "event",
+              "anonymous": false,
+              "name": "LegacyCommitmentsModeUpdated",
+              "inputs": [
+                {
+                  "type": "bool",
+                  "name": "enabled",
+                  "indexed": false
+                }
+              ]
+            },
+            {
+              "type": "event",
+              "anonymous": false,
+              "name": "RoleAdminChanged",
+              "inputs": [
+                {
+                  "type": "bytes32",
+                  "name": "role",
+                  "indexed": true
+                },
+                {
+                  "type": "bytes32",
+                  "name": "previousAdminRole",
+                  "indexed": true
+                },
+                {
+                  "type": "bytes32",
+                  "name": "newAdminRole",
+                  "indexed": true
+                }
+              ]
+            },
+            {
+              "type": "event",
+              "anonymous": false,
+              "name": "RoleGranted",
+              "inputs": [
+                {
+                  "type": "bytes32",
+                  "name": "role",
+                  "indexed": true
+                },
+                {
+                  "type": "address",
+                  "name": "account",
+                  "indexed": true
+                },
+                {
+                  "type": "address",
+                  "name": "sender",
+                  "indexed": true
+                }
+              ]
+            },
+            {
+              "type": "event",
+              "anonymous": false,
+              "name": "RoleRevoked",
+              "inputs": [
+                {
+                  "type": "bytes32",
+                  "name": "role",
+                  "indexed": true
+                },
+                {
+                  "type": "address",
+                  "name": "account",
+                  "indexed": true
+                },
+                {
+                  "type": "address",
+                  "name": "sender",
+                  "indexed": true
+                }
+              ]
+            },
+            {
+              "type": "event",
+              "anonymous": false,
+              "name": "TenderManagementUpdated",
+              "inputs": [
+                {
+                  "type": "address",
+                  "name": "oldContract",
+                  "indexed": true
+                },
+                {
+                  "type": "address",
+                  "name": "newContract",
+                  "indexed": true
+                }
+              ]
+            },
+            {
+              "type": "function",
+              "name": "ADMIN_ROLE",
+              "constant": true,
+              "stateMutability": "view",
+              "payable": false,
+              "inputs": [],
+              "outputs": [
+                {
+                  "type": "bytes32",
+                  "name": ""
+                }
+              ]
+            },
+            {
+              "type": "function",
+              "name": "COMMITMENT_VERSION_V1",
+              "constant": true,
+              "stateMutability": "view",
+              "payable": false,
+              "inputs": [],
+              "outputs": [
+                {
+                  "type": "uint8",
+                  "name": ""
+                }
+              ]
+            },
+            {
+              "type": "function",
+              "name": "COMMITMENT_VERSION_V2",
+              "constant": true,
+              "stateMutability": "view",
+              "payable": false,
+              "inputs": [],
+              "outputs": [
+                {
+                  "type": "uint8",
+                  "name": ""
+                }
+              ]
+            },
+            {
+              "type": "function",
+              "name": "DEFAULT_ADMIN_ROLE",
+              "constant": true,
+              "stateMutability": "view",
+              "payable": false,
+              "inputs": [],
+              "outputs": [
+                {
+                  "type": "bytes32",
+                  "name": ""
+                }
+              ]
+            },
+            {
+              "type": "function",
+              "name": "DEPARTMENT_OFFICER_ROLE",
+              "constant": true,
+              "stateMutability": "view",
+              "payable": false,
+              "inputs": [],
+              "outputs": [
+                {
+                  "type": "bytes32",
+                  "name": ""
+                }
+              ]
+            },
+            {
+              "type": "function",
+              "name": "DOMAIN_TAG_V2",
+              "constant": true,
+              "stateMutability": "view",
+              "payable": false,
+              "inputs": [],
+              "outputs": [
+                {
+                  "type": "bytes32",
+                  "name": ""
+                }
+              ]
+            },
+            {
+              "type": "function",
+              "name": "bids",
+              "constant": true,
+              "stateMutability": "view",
+              "payable": false,
+              "inputs": [
+                {
+                  "type": "uint256",
+                  "name": ""
+                },
+                {
+                  "type": "address",
+                  "name": ""
+                }
+              ],
+              "outputs": [
+                {
+                  "type": "bytes32",
+                  "name": "commitmentHash"
+                },
+                {
+                  "type": "uint256",
+                  "name": "submittedAt"
+                },
+                {
+                  "type": "uint256",
+                  "name": "revealedAmountPaise"
+                },
+                {
+                  "type": "uint256",
+                  "name": "revealedAt"
+                },
+                {
+                  "type": "uint8",
+                  "name": "state"
+                },
+                {
+                  "type": "uint8",
+                  "name": "version"
+                }
+              ]
+            },
+            {
+              "type": "function",
+              "name": "computeCommitmentV2",
+              "constant": true,
+              "stateMutability": "view",
+              "payable": false,
+              "inputs": [
+                {
+                  "type": "uint256",
+                  "name": "tenderId"
+                },
+                {
+                  "type": "address",
+                  "name": "bidder"
+                },
+                {
+                  "type": "uint256",
+                  "name": "bidAmountPaise"
+                },
+                {
+                  "type": "bytes32",
+                  "name": "nonce"
+                }
+              ],
+              "outputs": [
+                {
+                  "type": "bytes32",
+                  "name": ""
+                }
+              ]
+            },
+            {
+              "type": "function",
+              "name": "contractors",
+              "constant": true,
+              "stateMutability": "view",
+              "payable": false,
+              "inputs": [
+                {
+                  "type": "address",
+                  "name": ""
+                }
+              ],
+              "outputs": [
+                {
+                  "type": "string",
+                  "name": "registrationNumber"
+                },
+                {
+                  "type": "bool",
+                  "name": "isRegistered"
+                },
+                {
+                  "type": "bool",
+                  "name": "isBlacklisted"
+                }
+              ]
+            },
+            {
+              "type": "function",
+              "name": "evaluateBid",
+              "constant": false,
+              "payable": false,
+              "inputs": [
+                {
+                  "type": "uint256",
+                  "name": "tenderId"
+                },
+                {
+                  "type": "address",
+                  "name": "contractor"
+                },
+                {
+                  "type": "uint8",
+                  "name": "newState"
+                }
+              ],
+              "outputs": []
+            },
+            {
+              "type": "function",
+              "name": "getBidCount",
+              "constant": true,
+              "stateMutability": "view",
+              "payable": false,
+              "inputs": [
+                {
+                  "type": "uint256",
+                  "name": "tenderId"
+                }
+              ],
+              "outputs": [
+                {
+                  "type": "uint256",
+                  "name": ""
+                }
+              ]
+            },
+            {
+              "type": "function",
+              "name": "getBidders",
+              "constant": true,
+              "stateMutability": "view",
+              "payable": false,
+              "inputs": [
+                {
+                  "type": "uint256",
+                  "name": "tenderId"
+                }
+              ],
+              "outputs": [
+                {
+                  "type": "address[]",
+                  "name": ""
+                }
+              ]
+            },
+            {
+              "type": "function",
+              "name": "getRoleAdmin",
+              "constant": true,
+              "stateMutability": "view",
+              "payable": false,
+              "inputs": [
+                {
+                  "type": "bytes32",
+                  "name": "role"
+                }
+              ],
+              "outputs": [
+                {
+                  "type": "bytes32",
+                  "name": ""
+                }
+              ]
+            },
+            {
+              "type": "function",
+              "name": "grantRole",
+              "constant": false,
+              "payable": false,
+              "inputs": [
+                {
+                  "type": "bytes32",
+                  "name": "role"
+                },
+                {
+                  "type": "address",
+                  "name": "account"
+                }
+              ],
+              "outputs": []
+            },
+            {
+              "type": "function",
+              "name": "hasRole",
+              "constant": true,
+              "stateMutability": "view",
+              "payable": false,
+              "inputs": [
+                {
+                  "type": "bytes32",
+                  "name": "role"
+                },
+                {
+                  "type": "address",
+                  "name": "account"
+                }
+              ],
+              "outputs": [
+                {
+                  "type": "bool",
+                  "name": ""
+                }
+              ]
+            },
+            {
+              "type": "function",
+              "name": "legacyCommitmentsEnabled",
+              "constant": true,
+              "stateMutability": "view",
+              "payable": false,
+              "inputs": [],
+              "outputs": [
+                {
+                  "type": "bool",
+                  "name": ""
+                }
+              ]
+            },
+            {
+              "type": "function",
+              "name": "registerContractor",
+              "constant": false,
+              "payable": false,
+              "inputs": [
+                {
+                  "type": "address",
+                  "name": "contractor"
+                },
+                {
+                  "type": "string",
+                  "name": "registrationNumber"
+                }
+              ],
+              "outputs": []
+            },
+            {
+              "type": "function",
+              "name": "renounceRole",
+              "constant": false,
+              "payable": false,
+              "inputs": [
+                {
+                  "type": "bytes32",
+                  "name": "role"
+                },
+                {
+                  "type": "address",
+                  "name": "callerConfirmation"
+                }
+              ],
+              "outputs": []
+            },
+            {
+              "type": "function",
+              "name": "revealBid",
+              "constant": false,
+              "payable": false,
+              "inputs": [
+                {
+                  "type": "uint256",
+                  "name": "tenderId"
+                },
+                {
+                  "type": "uint256",
+                  "name": "bidAmountPaise"
+                },
+                {
+                  "type": "bytes32",
+                  "name": "nonce"
+                }
+              ],
+              "outputs": []
+            },
+            {
+              "type": "function",
+              "name": "revokeRole",
+              "constant": false,
+              "payable": false,
+              "inputs": [
+                {
+                  "type": "bytes32",
+                  "name": "role"
+                },
+                {
+                  "type": "address",
+                  "name": "account"
+                }
+              ],
+              "outputs": []
+            },
+            {
+              "type": "function",
+              "name": "setContractorBlacklist",
+              "constant": false,
+              "payable": false,
+              "inputs": [
+                {
+                  "type": "address",
+                  "name": "contractor"
+                },
+                {
+                  "type": "bool",
+                  "name": "blacklisted"
+                }
+              ],
+              "outputs": []
+            },
+            {
+              "type": "function",
+              "name": "setLegacyCommitmentsEnabled",
+              "constant": false,
+              "payable": false,
+              "inputs": [
+                {
+                  "type": "bool",
+                  "name": "enabled"
+                }
+              ],
+              "outputs": []
+            },
+            {
+              "type": "function",
+              "name": "setTenderManagement",
+              "constant": false,
+              "payable": false,
+              "inputs": [
+                {
+                  "type": "address",
+                  "name": "_tenderManagement"
+                }
+              ],
+              "outputs": []
+            },
+            {
+              "type": "function",
+              "name": "submitBidCommitment",
+              "constant": false,
+              "payable": false,
+              "inputs": [
+                {
+                  "type": "uint256",
+                  "name": "tenderId"
+                },
+                {
+                  "type": "bytes32",
+                  "name": "commitmentHash"
+                }
+              ],
+              "outputs": []
+            },
+            {
+              "type": "function",
+              "name": "submitBidCommitmentWithVersion",
+              "constant": false,
+              "payable": false,
+              "inputs": [
+                {
+                  "type": "uint256",
+                  "name": "tenderId"
+                },
+                {
+                  "type": "bytes32",
+                  "name": "commitmentHash"
+                },
+                {
+                  "type": "uint8",
+                  "name": "version"
+                }
+              ],
+              "outputs": []
+            },
+            {
+              "type": "function",
+              "name": "supportsInterface",
+              "constant": true,
+              "stateMutability": "view",
+              "payable": false,
+              "inputs": [
+                {
+                  "type": "bytes4",
+                  "name": "interfaceId"
+                }
+              ],
+              "outputs": [
+                {
+                  "type": "bool",
+                  "name": ""
+                }
+              ]
+            },
+            {
+              "type": "function",
+              "name": "tenderManagement",
+              "constant": true,
+              "stateMutability": "view",
+              "payable": false,
+              "inputs": [],
+              "outputs": [
+                {
+                  "type": "address",
+                  "name": ""
+                }
+              ]
+            }
+          ]
+        },
+        "MilestoneManagement": {
+          "address": "0x70d97c09F3527d9853318cD16E37E2E2e7d0C8bC",
+          "deployTxHash": "0xee8092445e68a8cb3f89b375938907deb1fafb8818d2e5eeffa93df64532b74c",
+          "blockNumber": 12283389,
+          "gasUsed": "14657016",
+          "abi": [
+            {
+              "type": "constructor",
+              "stateMutability": "undefined",
+              "payable": false,
+              "inputs": [
+                {
+                  "type": "address",
+                  "name": "rootAdmin"
+                }
+              ]
+            },
+            {
+              "type": "error",
+              "name": "AccessControlBadConfirmation",
+              "inputs": []
+            },
+            {
+              "type": "error",
+              "name": "AccessControlUnauthorizedAccount",
+              "inputs": [
+                {
+                  "type": "address",
+                  "name": "account"
+                },
+                {
+                  "type": "bytes32",
+                  "name": "neededRole"
+                }
+              ]
+            },
+            {
+              "type": "error",
+              "name": "ReentrancyGuardReentrantCall",
+              "inputs": []
+            },
+            {
+              "type": "event",
+              "anonymous": false,
+              "name": "EvidenceSubmitted",
+              "inputs": [
+                {
+                  "type": "uint256",
+                  "name": "milestoneId",
+                  "indexed": true
+                },
+                {
+                  "type": "bytes32",
+                  "name": "evidenceHash",
+                  "indexed": false
+                },
+                {
+                  "type": "uint256",
+                  "name": "timestamp",
+                  "indexed": false
+                }
+              ]
+            },
+            {
+              "type": "event",
+              "anonymous": false,
+              "name": "FundManagementUpdated",
+              "inputs": [
+                {
+                  "type": "address",
+                  "name": "oldContract",
+                  "indexed": true
+                },
+                {
+                  "type": "address",
+                  "name": "newContract",
+                  "indexed": true
+                }
+              ]
+            },
+            {
+              "type": "event",
+              "anonymous": false,
+              "name": "MilestoneApproved",
+              "inputs": [
+                {
+                  "type": "uint256",
+                  "name": "milestoneId",
+                  "indexed": true
+                },
+                {
+                  "type": "address",
+                  "name": "officer",
+                  "indexed": true
+                },
+                {
+                  "type": "uint256",
+                  "name": "timestamp",
+                  "indexed": false
+                }
+              ]
+            },
+            {
+              "type": "event",
+              "anonymous": false,
+              "name": "MilestoneCreated",
+              "inputs": [
+                {
+                  "type": "uint256",
+                  "name": "milestoneId",
+                  "indexed": true
+                },
+                {
+                  "type": "uint256",
+                  "name": "projectId",
+                  "indexed": true
+                },
+                {
+                  "type": "uint256",
+                  "name": "sequenceNumber",
+                  "indexed": false
+                },
+                {
+                  "type": "string",
+                  "name": "title",
+                  "indexed": false
+                },
+                {
+                  "type": "uint256",
+                  "name": "allocatedAmountPaise",
+                  "indexed": false
+                }
+              ]
+            },
+            {
+              "type": "event",
+              "anonymous": false,
+              "name": "MilestoneInspected",
+              "inputs": [
+                {
+                  "type": "uint256",
+                  "name": "milestoneId",
+                  "indexed": true
+                },
+                {
+                  "type": "address",
+                  "name": "engineer",
+                  "indexed": true
+                },
+                {
+                  "type": "bool",
+                  "name": "passed",
+                  "indexed": false
+                },
+                {
+                  "type": "string",
+                  "name": "remarks",
+                  "indexed": false
+                },
+                {
+                  "type": "uint256",
+                  "name": "timestamp",
+                  "indexed": false
+                }
+              ]
+            },
+            {
+              "type": "event",
+              "anonymous": false,
+              "name": "MilestoneRejected",
+              "inputs": [
+                {
+                  "type": "uint256",
+                  "name": "milestoneId",
+                  "indexed": true
+                },
+                {
+                  "type": "address",
+                  "name": "officer",
+                  "indexed": true
+                },
+                {
+                  "type": "string",
+                  "name": "reason",
+                  "indexed": false
+                },
+                {
+                  "type": "uint256",
+                  "name": "timestamp",
+                  "indexed": false
+                }
+              ]
+            },
+            {
+              "type": "event",
+              "anonymous": false,
+              "name": "MilestoneSettled",
+              "inputs": [
+                {
+                  "type": "uint256",
+                  "name": "milestoneId",
+                  "indexed": true
+                },
+                {
+                  "type": "uint256",
+                  "name": "timestamp",
+                  "indexed": false
+                }
+              ]
+            },
+            {
+              "type": "event",
+              "anonymous": false,
+              "name": "RoleAdminChanged",
+              "inputs": [
+                {
+                  "type": "bytes32",
+                  "name": "role",
+                  "indexed": true
+                },
+                {
+                  "type": "bytes32",
+                  "name": "previousAdminRole",
+                  "indexed": true
+                },
+                {
+                  "type": "bytes32",
+                  "name": "newAdminRole",
+                  "indexed": true
+                }
+              ]
+            },
+            {
+              "type": "event",
+              "anonymous": false,
+              "name": "RoleGranted",
+              "inputs": [
+                {
+                  "type": "bytes32",
+                  "name": "role",
+                  "indexed": true
+                },
+                {
+                  "type": "address",
+                  "name": "account",
+                  "indexed": true
+                },
+                {
+                  "type": "address",
+                  "name": "sender",
+                  "indexed": true
+                }
+              ]
+            },
+            {
+              "type": "event",
+              "anonymous": false,
+              "name": "RoleRevoked",
+              "inputs": [
+                {
+                  "type": "bytes32",
+                  "name": "role",
+                  "indexed": true
+                },
+                {
+                  "type": "address",
+                  "name": "account",
+                  "indexed": true
+                },
+                {
+                  "type": "address",
+                  "name": "sender",
+                  "indexed": true
+                }
+              ]
+            },
+            {
+              "type": "function",
+              "name": "ADMIN_ROLE",
+              "constant": true,
+              "stateMutability": "view",
+              "payable": false,
+              "inputs": [],
+              "outputs": [
+                {
+                  "type": "bytes32",
+                  "name": ""
+                }
+              ]
+            },
+            {
+              "type": "function",
+              "name": "DEFAULT_ADMIN_ROLE",
+              "constant": true,
+              "stateMutability": "view",
+              "payable": false,
+              "inputs": [],
+              "outputs": [
+                {
+                  "type": "bytes32",
+                  "name": ""
+                }
+              ]
+            },
+            {
+              "type": "function",
+              "name": "DEPARTMENT_OFFICER_ROLE",
+              "constant": true,
+              "stateMutability": "view",
+              "payable": false,
+              "inputs": [],
+              "outputs": [
+                {
+                  "type": "bytes32",
+                  "name": ""
+                }
+              ]
+            },
+            {
+              "type": "function",
+              "name": "ENGINEER_ROLE",
+              "constant": true,
+              "stateMutability": "view",
+              "payable": false,
+              "inputs": [],
+              "outputs": [
+                {
+                  "type": "bytes32",
+                  "name": ""
+                }
+              ]
+            },
+            {
+              "type": "function",
+              "name": "approveMilestone",
+              "constant": false,
+              "payable": false,
+              "inputs": [
+                {
+                  "type": "uint256",
+                  "name": "milestoneId"
+                }
+              ],
+              "outputs": []
+            },
+            {
+              "type": "function",
+              "name": "createMilestone",
+              "constant": false,
+              "payable": false,
+              "inputs": [
+                {
+                  "type": "uint256",
+                  "name": "projectId"
+                },
+                {
+                  "type": "uint256",
+                  "name": "sequenceNumber"
+                },
+                {
+                  "type": "string",
+                  "name": "title"
+                },
+                {
+                  "type": "uint256",
+                  "name": "allocatedAmountPaise"
+                },
+                {
+                  "type": "address",
+                  "name": "contractor"
+                }
+              ],
+              "outputs": [
+                {
+                  "type": "uint256",
+                  "name": ""
+                }
+              ]
+            },
+            {
+              "type": "function",
+              "name": "fundManagementContract",
+              "constant": true,
+              "stateMutability": "view",
+              "payable": false,
+              "inputs": [],
+              "outputs": [
+                {
+                  "type": "address",
+                  "name": ""
+                }
+              ]
+            },
+            {
+              "type": "function",
+              "name": "getMilestone",
+              "constant": true,
+              "stateMutability": "view",
+              "payable": false,
+              "inputs": [
+                {
+                  "type": "uint256",
+                  "name": "milestoneId"
+                }
+              ],
+              "outputs": [
+                {
+                  "type": "tuple",
+                  "name": "",
+                  "components": [
+                    {
+                      "type": "uint256",
+                      "name": "id"
+                    },
+                    {
+                      "type": "uint256",
+                      "name": "projectId"
+                    },
+                    {
+                      "type": "uint256",
+                      "name": "sequenceNumber"
+                    },
+                    {
+                      "type": "string",
+                      "name": "title"
+                    },
+                    {
+                      "type": "uint256",
+                      "name": "allocatedAmountPaise"
+                    },
+                    {
+                      "type": "uint8",
+                      "name": "state"
+                    },
+                    {
+                      "type": "bytes32",
+                      "name": "evidenceHash"
+                    },
+                    {
+                      "type": "address",
+                      "name": "contractor"
+                    },
+                    {
+                      "type": "address",
+                      "name": "verifiedEngineer"
+                    },
+                    {
+                      "type": "address",
+                      "name": "approvedOfficer"
+                    },
+                    {
+                      "type": "uint256",
+                      "name": "submittedAt"
+                    },
+                    {
+                      "type": "uint256",
+                      "name": "inspectedAt"
+                    },
+                    {
+                      "type": "uint256",
+                      "name": "approvedAt"
+                    },
+                    {
+                      "type": "string",
+                      "name": "inspectionRemarks"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "function",
+              "name": "getProjectMilestones",
+              "constant": true,
+              "stateMutability": "view",
+              "payable": false,
+              "inputs": [
+                {
+                  "type": "uint256",
+                  "name": "projectId"
+                }
+              ],
+              "outputs": [
+                {
+                  "type": "uint256[]",
+                  "name": ""
+                }
+              ]
+            },
+            {
+              "type": "function",
+              "name": "getRoleAdmin",
+              "constant": true,
+              "stateMutability": "view",
+              "payable": false,
+              "inputs": [
+                {
+                  "type": "bytes32",
+                  "name": "role"
+                }
+              ],
+              "outputs": [
+                {
+                  "type": "bytes32",
+                  "name": ""
+                }
+              ]
+            },
+            {
+              "type": "function",
+              "name": "grantRole",
+              "constant": false,
+              "payable": false,
+              "inputs": [
+                {
+                  "type": "bytes32",
+                  "name": "role"
+                },
+                {
+                  "type": "address",
+                  "name": "account"
+                }
+              ],
+              "outputs": []
+            },
+            {
+              "type": "function",
+              "name": "hasRole",
+              "constant": true,
+              "stateMutability": "view",
+              "payable": false,
+              "inputs": [
+                {
+                  "type": "bytes32",
+                  "name": "role"
+                },
+                {
+                  "type": "address",
+                  "name": "account"
+                }
+              ],
+              "outputs": [
+                {
+                  "type": "bool",
+                  "name": ""
+                }
+              ]
+            },
+            {
+              "type": "function",
+              "name": "markMilestoneSettled",
+              "constant": false,
+              "payable": false,
+              "inputs": [
+                {
+                  "type": "uint256",
+                  "name": "milestoneId"
+                }
+              ],
+              "outputs": []
+            },
+            {
+              "type": "function",
+              "name": "rejectMilestone",
+              "constant": false,
+              "payable": false,
+              "inputs": [
+                {
+                  "type": "uint256",
+                  "name": "milestoneId"
+                },
+                {
+                  "type": "string",
+                  "name": "reason"
+                }
+              ],
+              "outputs": []
+            },
+            {
+              "type": "function",
+              "name": "renounceRole",
+              "constant": false,
+              "payable": false,
+              "inputs": [
+                {
+                  "type": "bytes32",
+                  "name": "role"
+                },
+                {
+                  "type": "address",
+                  "name": "callerConfirmation"
+                }
+              ],
+              "outputs": []
+            },
+            {
+              "type": "function",
+              "name": "revokeRole",
+              "constant": false,
+              "payable": false,
+              "inputs": [
+                {
+                  "type": "bytes32",
+                  "name": "role"
+                },
+                {
+                  "type": "address",
+                  "name": "account"
+                }
+              ],
+              "outputs": []
+            },
+            {
+              "type": "function",
+              "name": "setFundManagementContract",
+              "constant": false,
+              "payable": false,
+              "inputs": [
+                {
+                  "type": "address",
+                  "name": "_fundManagement"
+                }
+              ],
+              "outputs": []
+            },
+            {
+              "type": "function",
+              "name": "submitEvidenceHash",
+              "constant": false,
+              "payable": false,
+              "inputs": [
+                {
+                  "type": "uint256",
+                  "name": "milestoneId"
+                },
+                {
+                  "type": "bytes32",
+                  "name": "evidenceHash"
+                }
+              ],
+              "outputs": []
+            },
+            {
+              "type": "function",
+              "name": "supportsInterface",
+              "constant": true,
+              "stateMutability": "view",
+              "payable": false,
+              "inputs": [
+                {
+                  "type": "bytes4",
+                  "name": "interfaceId"
+                }
+              ],
+              "outputs": [
+                {
+                  "type": "bool",
+                  "name": ""
+                }
+              ]
+            },
+            {
+              "type": "function",
+              "name": "verifyMilestone",
+              "constant": false,
+              "payable": false,
+              "inputs": [
+                {
+                  "type": "uint256",
+                  "name": "milestoneId"
+                },
+                {
+                  "type": "bool",
+                  "name": "passed"
+                },
+                {
+                  "type": "string",
+                  "name": "remarks"
+                }
+              ],
+              "outputs": []
+            }
+          ]
+        },
+        "FundManagement": {
+          "address": "0x9b051130A43850B9E9e5d239cDbCa0c01D0Bac9a",
+          "deployTxHash": "0xa2a45052cddf0562e6ff76a3e9a73a2da2942c66206aef9ff0fd30fc9500f252",
+          "blockNumber": 12283391,
+          "gasUsed": "17293338",
+          "abi": [
+            {
+              "type": "constructor",
+              "stateMutability": "undefined",
+              "payable": false,
+              "inputs": [
+                {
+                  "type": "address",
+                  "name": "rootAdmin"
+                }
+              ]
+            },
+            {
+              "type": "error",
+              "name": "AccessControlBadConfirmation",
+              "inputs": []
+            },
+            {
+              "type": "error",
+              "name": "AccessControlUnauthorizedAccount",
+              "inputs": [
+                {
+                  "type": "address",
+                  "name": "account"
+                },
+                {
+                  "type": "bytes32",
+                  "name": "neededRole"
+                }
+              ]
+            },
+            {
+              "type": "error",
+              "name": "ReentrancyGuardReentrantCall",
+              "inputs": []
+            },
+            {
+              "type": "event",
+              "anonymous": false,
+              "name": "BudgetAllocated",
+              "inputs": [
+                {
+                  "type": "uint256",
+                  "name": "projectId",
+                  "indexed": true
+                },
+                {
+                  "type": "uint256",
+                  "name": "totalBudgetPaise",
+                  "indexed": false
+                },
+                {
+                  "type": "uint256",
+                  "name": "timestamp",
+                  "indexed": false
+                }
+              ]
+            },
+            {
+              "type": "event",
+              "anonymous": false,
+              "name": "MilestoneManagementUpdated",
+              "inputs": [
+                {
+                  "type": "address",
+                  "name": "oldContract",
+                  "indexed": true
+                },
+                {
+                  "type": "address",
+                  "name": "newContract",
+                  "indexed": true
+                }
+              ]
+            },
+            {
+              "type": "event",
+              "anonymous": false,
+              "name": "PaymentApproved",
+              "inputs": [
+                {
+                  "type": "uint256",
+                  "name": "paymentId",
+                  "indexed": true
+                },
+                {
+                  "type": "address",
+                  "name": "financeOfficer",
+                  "indexed": true
+                },
+                {
+                  "type": "uint256",
+                  "name": "timestamp",
+                  "indexed": false
+                }
+              ]
+            },
+            {
+              "type": "event",
+              "anonymous": false,
+              "name": "PaymentFirstApproval",
+              "inputs": [
+                {
+                  "type": "uint256",
+                  "name": "paymentId",
+                  "indexed": true
+                },
+                {
+                  "type": "address",
+                  "name": "financeOfficer",
+                  "indexed": true
+                },
+                {
+                  "type": "uint256",
+                  "name": "timestamp",
+                  "indexed": false
+                }
+              ]
+            },
+            {
+              "type": "event",
+              "anonymous": false,
+              "name": "PaymentRejected",
+              "inputs": [
+                {
+                  "type": "uint256",
+                  "name": "paymentId",
+                  "indexed": true
+                },
+                {
+                  "type": "string",
+                  "name": "reason",
+                  "indexed": false
+                },
+                {
+                  "type": "uint256",
+                  "name": "timestamp",
+                  "indexed": false
+                }
+              ]
+            },
+            {
+              "type": "event",
+              "anonymous": false,
+              "name": "PaymentRequested",
+              "inputs": [
+                {
+                  "type": "uint256",
+                  "name": "paymentId",
+                  "indexed": true
+                },
+                {
+                  "type": "uint256",
+                  "name": "projectId",
+                  "indexed": true
+                },
+                {
+                  "type": "uint256",
+                  "name": "milestoneId",
+                  "indexed": true
+                },
+                {
+                  "type": "uint256",
+                  "name": "amountPaise",
+                  "indexed": false
+                },
+                {
+                  "type": "address",
+                  "name": "contractor",
+                  "indexed": false
+                }
+              ]
+            },
+            {
+              "type": "event",
+              "anonymous": false,
+              "name": "PaymentSettlementConfirmed",
+              "inputs": [
+                {
+                  "type": "uint256",
+                  "name": "paymentId",
+                  "indexed": true
+                },
+                {
+                  "type": "string",
+                  "name": "externalBankReference",
+                  "indexed": false
+                },
+                {
+                  "type": "bool",
+                  "name": "isSimulated",
+                  "indexed": false
+                },
+                {
+                  "type": "uint256",
+                  "name": "timestamp",
+                  "indexed": false
+                }
+              ]
+            },
+            {
+              "type": "event",
+              "anonymous": false,
+              "name": "RoleAdminChanged",
+              "inputs": [
+                {
+                  "type": "bytes32",
+                  "name": "role",
+                  "indexed": true
+                },
+                {
+                  "type": "bytes32",
+                  "name": "previousAdminRole",
+                  "indexed": true
+                },
+                {
+                  "type": "bytes32",
+                  "name": "newAdminRole",
+                  "indexed": true
+                }
+              ]
+            },
+            {
+              "type": "event",
+              "anonymous": false,
+              "name": "RoleGranted",
+              "inputs": [
+                {
+                  "type": "bytes32",
+                  "name": "role",
+                  "indexed": true
+                },
+                {
+                  "type": "address",
+                  "name": "account",
+                  "indexed": true
+                },
+                {
+                  "type": "address",
+                  "name": "sender",
+                  "indexed": true
+                }
+              ]
+            },
+            {
+              "type": "event",
+              "anonymous": false,
+              "name": "RoleRevoked",
+              "inputs": [
+                {
+                  "type": "bytes32",
+                  "name": "role",
+                  "indexed": true
+                },
+                {
+                  "type": "address",
+                  "name": "account",
+                  "indexed": true
+                },
+                {
+                  "type": "address",
+                  "name": "sender",
+                  "indexed": true
+                }
+              ]
+            },
+            {
+              "type": "function",
+              "name": "ADMIN_ROLE",
+              "constant": true,
+              "stateMutability": "view",
+              "payable": false,
+              "inputs": [],
+              "outputs": [
+                {
+                  "type": "bytes32",
+                  "name": ""
+                }
+              ]
+            },
+            {
+              "type": "function",
+              "name": "DEFAULT_ADMIN_ROLE",
+              "constant": true,
+              "stateMutability": "view",
+              "payable": false,
+              "inputs": [],
+              "outputs": [
+                {
+                  "type": "bytes32",
+                  "name": ""
+                }
+              ]
+            },
+            {
+              "type": "function",
+              "name": "DEPARTMENT_OFFICER_ROLE",
+              "constant": true,
+              "stateMutability": "view",
+              "payable": false,
+              "inputs": [],
+              "outputs": [
+                {
+                  "type": "bytes32",
+                  "name": ""
+                }
+              ]
+            },
+            {
+              "type": "function",
+              "name": "FINANCE_OFFICER_ROLE",
+              "constant": true,
+              "stateMutability": "view",
+              "payable": false,
+              "inputs": [],
+              "outputs": [
+                {
+                  "type": "bytes32",
+                  "name": ""
+                }
+              ]
+            },
+            {
+              "type": "function",
+              "name": "allocateBudget",
+              "constant": false,
+              "payable": false,
+              "inputs": [
+                {
+                  "type": "uint256",
+                  "name": "projectId"
+                },
+                {
+                  "type": "uint256",
+                  "name": "totalBudgetPaise"
+                }
+              ],
+              "outputs": []
+            },
+            {
+              "type": "function",
+              "name": "approvePayment",
+              "constant": false,
+              "payable": false,
+              "inputs": [
+                {
+                  "type": "uint256",
+                  "name": "paymentId"
+                }
+              ],
+              "outputs": []
+            },
+            {
+              "type": "function",
+              "name": "confirmPaymentSettlement",
+              "constant": false,
+              "payable": false,
+              "inputs": [
+                {
+                  "type": "uint256",
+                  "name": "paymentId"
+                },
+                {
+                  "type": "string",
+                  "name": "externalBankReference"
+                },
+                {
+                  "type": "bool",
+                  "name": "isSimulated"
+                }
+              ],
+              "outputs": []
+            },
+            {
+              "type": "function",
+              "name": "getPaymentHistory",
+              "constant": true,
+              "stateMutability": "view",
+              "payable": false,
+              "inputs": [
+                {
+                  "type": "uint256",
+                  "name": "projectId"
+                }
+              ],
+              "outputs": [
+                {
+                  "type": "uint256[]",
+                  "name": ""
+                }
+              ]
+            },
+            {
+              "type": "function",
+              "name": "getRemainingBudget",
+              "constant": true,
+              "stateMutability": "view",
+              "payable": false,
+              "inputs": [
+                {
+                  "type": "uint256",
+                  "name": "projectId"
+                }
+              ],
+              "outputs": [
+                {
+                  "type": "uint256",
+                  "name": ""
+                }
+              ]
+            },
+            {
+              "type": "function",
+              "name": "getRoleAdmin",
+              "constant": true,
+              "stateMutability": "view",
+              "payable": false,
+              "inputs": [
+                {
+                  "type": "bytes32",
+                  "name": "role"
+                }
+              ],
+              "outputs": [
+                {
+                  "type": "bytes32",
+                  "name": ""
+                }
+              ]
+            },
+            {
+              "type": "function",
+              "name": "grantRole",
+              "constant": false,
+              "payable": false,
+              "inputs": [
+                {
+                  "type": "bytes32",
+                  "name": "role"
+                },
+                {
+                  "type": "address",
+                  "name": "account"
+                }
+              ],
+              "outputs": []
+            },
+            {
+              "type": "function",
+              "name": "hasApprovedPayment",
+              "constant": true,
+              "stateMutability": "view",
+              "payable": false,
+              "inputs": [
+                {
+                  "type": "uint256",
+                  "name": ""
+                },
+                {
+                  "type": "address",
+                  "name": ""
+                }
+              ],
+              "outputs": [
+                {
+                  "type": "bool",
+                  "name": ""
+                }
+              ]
+            },
+            {
+              "type": "function",
+              "name": "hasRole",
+              "constant": true,
+              "stateMutability": "view",
+              "payable": false,
+              "inputs": [
+                {
+                  "type": "bytes32",
+                  "name": "role"
+                },
+                {
+                  "type": "address",
+                  "name": "account"
+                }
+              ],
+              "outputs": [
+                {
+                  "type": "bool",
+                  "name": ""
+                }
+              ]
+            },
+            {
+              "type": "function",
+              "name": "milestoneManagement",
+              "constant": true,
+              "stateMutability": "view",
+              "payable": false,
+              "inputs": [],
+              "outputs": [
+                {
+                  "type": "address",
+                  "name": ""
+                }
+              ]
+            },
+            {
+              "type": "function",
+              "name": "milestoneToPayment",
+              "constant": true,
+              "stateMutability": "view",
+              "payable": false,
+              "inputs": [
+                {
+                  "type": "uint256",
+                  "name": ""
+                }
+              ],
+              "outputs": [
+                {
+                  "type": "uint256",
+                  "name": ""
+                }
+              ]
+            },
+            {
+              "type": "function",
+              "name": "payments",
+              "constant": true,
+              "stateMutability": "view",
+              "payable": false,
+              "inputs": [
+                {
+                  "type": "uint256",
+                  "name": ""
+                }
+              ],
+              "outputs": [
+                {
+                  "type": "uint256",
+                  "name": "id"
+                },
+                {
+                  "type": "uint256",
+                  "name": "projectId"
+                },
+                {
+                  "type": "uint256",
+                  "name": "milestoneId"
+                },
+                {
+                  "type": "uint256",
+                  "name": "amountPaise"
+                },
+                {
+                  "type": "address",
+                  "name": "contractor"
+                },
+                {
+                  "type": "uint8",
+                  "name": "state"
+                },
+                {
+                  "type": "address",
+                  "name": "requestedBy"
+                },
+                {
+                  "type": "address",
+                  "name": "firstApprover"
+                },
+                {
+                  "type": "address",
+                  "name": "approvedBy"
+                },
+                {
+                  "type": "uint8",
+                  "name": "approvalCount"
+                },
+                {
+                  "type": "uint256",
+                  "name": "requestedAt"
+                },
+                {
+                  "type": "uint256",
+                  "name": "approvedAt"
+                },
+                {
+                  "type": "uint256",
+                  "name": "settledAt"
+                },
+                {
+                  "type": "string",
+                  "name": "externalBankReference"
+                },
+                {
+                  "type": "bool",
+                  "name": "isSimulated"
+                }
+              ]
+            },
+            {
+              "type": "function",
+              "name": "projectBudgets",
+              "constant": true,
+              "stateMutability": "view",
+              "payable": false,
+              "inputs": [
+                {
+                  "type": "uint256",
+                  "name": ""
+                }
+              ],
+              "outputs": [
+                {
+                  "type": "uint256",
+                  "name": "totalBudgetPaise"
+                },
+                {
+                  "type": "uint256",
+                  "name": "totalRequestedPaise"
+                },
+                {
+                  "type": "uint256",
+                  "name": "totalApprovedPaise"
+                },
+                {
+                  "type": "uint256",
+                  "name": "totalSettledPaise"
+                },
+                {
+                  "type": "bool",
+                  "name": "isAllocated"
+                }
+              ]
+            },
+            {
+              "type": "function",
+              "name": "rejectPayment",
+              "constant": false,
+              "payable": false,
+              "inputs": [
+                {
+                  "type": "uint256",
+                  "name": "paymentId"
+                },
+                {
+                  "type": "string",
+                  "name": "reason"
+                }
+              ],
+              "outputs": []
+            },
+            {
+              "type": "function",
+              "name": "renounceRole",
+              "constant": false,
+              "payable": false,
+              "inputs": [
+                {
+                  "type": "bytes32",
+                  "name": "role"
+                },
+                {
+                  "type": "address",
+                  "name": "callerConfirmation"
+                }
+              ],
+              "outputs": []
+            },
+            {
+              "type": "function",
+              "name": "requestPayment",
+              "constant": false,
+              "payable": false,
+              "inputs": [
+                {
+                  "type": "uint256",
+                  "name": "projectId"
+                },
+                {
+                  "type": "uint256",
+                  "name": "milestoneId"
+                },
+                {
+                  "type": "uint256",
+                  "name": "amountPaise"
+                },
+                {
+                  "type": "address",
+                  "name": "contractor"
+                }
+              ],
+              "outputs": [
+                {
+                  "type": "uint256",
+                  "name": ""
+                }
+              ]
+            },
+            {
+              "type": "function",
+              "name": "revokeRole",
+              "constant": false,
+              "payable": false,
+              "inputs": [
+                {
+                  "type": "bytes32",
+                  "name": "role"
+                },
+                {
+                  "type": "address",
+                  "name": "account"
+                }
+              ],
+              "outputs": []
+            },
+            {
+              "type": "function",
+              "name": "setMilestoneManagement",
+              "constant": false,
+              "payable": false,
+              "inputs": [
+                {
+                  "type": "address",
+                  "name": "_milestoneManagement"
+                }
+              ],
+              "outputs": []
+            },
+            {
+              "type": "function",
+              "name": "supportsInterface",
+              "constant": true,
+              "stateMutability": "view",
+              "payable": false,
+              "inputs": [
+                {
+                  "type": "bytes4",
+                  "name": "interfaceId"
+                }
+              ],
+              "outputs": [
+                {
+                  "type": "bool",
+                  "name": ""
+                }
+              ]
+            }
+          ]
+        }
+      }
+    }
+  }
+}
