@@ -995,9 +995,9 @@ describe("TenderTrace Smart Contract Test Suite", function () {
       try {
         // Load actual backend verifier with isolated test store against Hardhat live EVM provider
         // eslint-disable-next-line @typescript-eslint/no-var-requires
-        const { BlockchainSyncService } = require("../../backend/src/services/blockchainSyncService");
+        const { BlockchainSyncService } = require("../../../backend/src/services/blockchainSyncService");
         // eslint-disable-next-line @typescript-eslint/no-var-requires
-        const { dbStore } = require("../../backend/src/db/prisma");
+        const { dbStore } = require("../../../backend/src/db/prisma");
 
       const verifier = new BlockchainSyncService(ethers.provider);
       const fundAddr = await fundMgmt.getAddress();

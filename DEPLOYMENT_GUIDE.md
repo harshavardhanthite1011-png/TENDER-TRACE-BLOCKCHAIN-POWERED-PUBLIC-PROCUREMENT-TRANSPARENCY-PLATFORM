@@ -18,6 +18,7 @@ Create `.env` in the root and respective packages:
 NODE_ENV=development
 PORT=5000
 FRONTEND_URL=http://localhost:5173
+ADMIN_URL=http://localhost:5174
 JWT_ACCESS_SECRET=your_jwt_access_secret_min_32_chars
 JWT_REFRESH_SECRET=your_jwt_refresh_secret_min_32_chars
 JWT_ACCESS_EXPIRY=15m
@@ -81,4 +82,4 @@ MAX_FILE_SIZE_MB=10
    ```bash
    npm run contracts:deploy:sepolia
    ```
-4. Exported deployment artifacts and ABIs are written automatically to `packages/backend/src/config/contractsDeployment.json` and `packages/frontend/src/config/contractsDeployment.json`.
+4. Exported deployment artifacts and ABIs are written automatically to `backend/src/config/contractsDeployment.json` and `frontend/src/config/contractsDeployment.json`.

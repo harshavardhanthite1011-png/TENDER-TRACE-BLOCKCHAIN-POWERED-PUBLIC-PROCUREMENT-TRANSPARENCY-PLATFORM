@@ -28,8 +28,8 @@ packages/contracts/artifacts/
 packages/contracts/typechain-types/
 
 # SQLite / Prisma artifacts if local
-packages/backend/prisma/*.db
-packages/backend/prisma/*.db-journal
+backend/prisma/*.db
+backend/prisma/*.db-journal
 
 # Uploads & Temp files
 uploads/

@@ -57,7 +57,7 @@ erDiagram
 - `passwordHash`: String
 - `fullName`: String
 - `phoneNumber`: String?
-- `role`: Enum (`GOVERNMENT_ADMIN`, `DEPARTMENT_OFFICER`, `CONTRACTOR`, `ENGINEER`, `FINANCE_OFFICER`, `AUDITOR`, `PUBLIC`)
+- `role`: Enum (`SUPER_ADMIN`, `GOVERNMENT_ADMIN`, `DEPARTMENT_OFFICER`, `CONTRACTOR`, `ENGINEER`, `FINANCE_OFFICER`, `AUDITOR`, `PUBLIC`)
 - `walletAddress`: String? (Unique, normalized checksum)
 - `departmentId`: UUID? (Foreign Key)
 - `contractorId`: UUID? (Foreign Key)
@@ -221,3 +221,152 @@ erDiagram
 - `status`: Enum (`SUBMITTED`, `INVESTIGATING`, `RESOLVED`, `DISMISSED`)
 - `evidenceUrl`: String?
 - `createdAt`: Timestamp
+
+---
+
+## 4. Governance & Verification Extensions (`20261214000000_governance_oversight`)
+
+### `Tender` Administrative Verification Fields
+- `createdById`: UUID? (FK to `User`)
+- `verificationStatus`: Enum `TenderVerificationStatus` (`PENDING_REVIEW`, `VERIFIED`, `REJECTED`, `SUSPENDED`, `CANCELLED`, `ARCHIVED`)
+- `isSuspicious`, `suspiciousReason`
+- `reviewedById`, `reviewedAt`, `reviewReason`
+- `suspendedAt`, `cancelledAt`
+- `isArchived`, `archivedAt`, `archivedById`, `archiveReason`, `deletedAt`
+
+### `TenderReview` (Immutable Governance Decision History)
+- `id`: UUID
+- `tenderId`: UUID (FK to `Tender`, `ON DELETE RESTRICT`)
+- `reviewerId`: UUID (FK to `User`, `ON DELETE RESTRICT`)
+- `action`: String (`TENDER_VERIFICATION_APPROVED`, `TENDER_VERIFICATION_REJECTED`, `TENDER_SUSPENDED`, `TENDER_ADMIN_CANCELLED`, `TENDER_ARCHIVED`, `TENDER_FLAGGED_SUSPICIOUS`, etc.)
+- `previousStatus`, `newStatus`: `TenderVerificationStatus`
+- `reason`: String?
+- `blockchainTxHash`: String?
+- `ipAddress`: String?
+- `createdAt`: Timestamp
+
+### `User` Suspension & `AuditLog` Extensions
+- `User`: `suspendedAt`, `suspendedById`, `suspensionReason`
+- `AuditLog`: `previousValue`, `newValue`, `reason`, `blockchainTxHash`
+
+---
+
+## 5. Inspecting PostgreSQL Outside the Website (pgAdmin, DBeaver & `psql`)
+
+TenderTrace stores operational state in a standard **PostgreSQL** database managed by Prisma ORM. You can inspect records independently using read-only SQL queries without opening the web UI.
+
+### Connection Parameters (Never Commit Real Credentials)
+
+Check your local `.env` `DATABASE_URL` (`postgresql://<USER>:<PASSWORD>@<HOST>:<PORT>/<DB>?schema=public`):
+
+| Parameter | Local Default / Placeholder |
+|---|---|
+| **Host** | `localhost` (or `POSTGRES_HOST` in hosted deployments) |
+| **Port** | `5432` |
+| **Database** | `tendertrace` |
+| **Schema** | `public` |
+| **Username** | `POSTGRES_USER` (e.g., `tendertrace_app`) |
+| **Password** | Set locally in `.env` (`<YOUR_POSTGRES_PASSWORD>`) |
+
+### Connecting with pgAdmin 4
+
+1. Open **pgAdmin 4** (`/Applications/pgAdmin 4.app` on macOS).
+2. Right-click **Servers** → **Register** → **Server...**
+3. On the **General** tab, set **Name** to `TenderTrace Local`.
+4. On the **Connection** tab:
+   - **Host name/address**: `localhost`
+   - **Port**: `5432`
+   - **Maintenance database**: `tendertrace`
+   - **Username**: `<YOUR_POSTGRES_USER>`
+   - **Password**: `<YOUR_POSTGRES_PASSWORD>`
+5. Expand **Servers → TenderTrace Local → Databases → tendertrace → Schemas → public → Tables**.
+6. Open **Tools → Query Tool** to run read-only `SELECT` queries.
+
+### Connecting with DBeaver
+
+1. Open **DBeaver** → **Database → New Database Connection → PostgreSQL**.
+2. Enter:
+   - **Host**: `localhost`
+   - **Port**: `5432`
+   - **Database**: `tendertrace`
+   - **Username**: `<YOUR_POSTGRES_USER>`
+   - **Password**: `<YOUR_POSTGRES_PASSWORD>`
+3. Click **Test Connection**, then **Finish**.
+4. Open a **SQL Editor** against `tendertrace` (`public` schema).
+
+### Connecting via `psql` CLI
+
+```bash
+psql "postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@${POSTGRES_HOST:-localhost}:${POSTGRES_PORT:-5432}/${POSTGRES_DB:-tendertrace}?schema=public"
+```
+
+### Safe Read-Only Verification Queries (Exact Schema Field Names)
+
+Inspect recent tenders and administrative verification status:
+```sql
+SELECT id, "tenderNumber", title, status, "verificationStatus", "isSuspicious", "isArchived", "createdAt"
+FROM "Tender"
+ORDER BY "createdAt" DESC
+LIMIT 25;
+```
+
+Inspect users (never select `"passwordHash"` in shared screens):
+```sql
+SELECT id, "fullName", email, role, "walletAddress", "walletVerified", "isActive", "createdAt"
+FROM "User"
+ORDER BY "createdAt" DESC;
+```
+
+Inspect bids and contractors:
+```sql
+SELECT b.id, t."tenderNumber", c."companyName", b."bidAmountPaise", b.status, b."submittedAt"
+FROM "Bid" b
+JOIN "Tender" t ON t.id = b."tenderId"
+JOIN "Contractor" c ON c.id = b."contractorId"
+ORDER BY b."submittedAt" DESC;
+```
+
+Inspect milestones and payments (note `Payment` uses `"amountPaise"` and `"requestedAt"`):
+```sql
+SELECT id, "paymentReference", status, "amountPaise", "approvalCount", "firstApproverId", "approvedById", "requestedAt", "settledAt"
+FROM "Payment"
+ORDER BY "requestedAt" DESC;
+```
+
+Inspect administrative review history & audit logs:
+```sql
+SELECT id, "tenderId", action, "previousStatus", "newStatus", reason, "createdAt"
+FROM "TenderReview"
+ORDER BY "createdAt" DESC;
+
+SELECT id, "userRole", action, "resourceType", "resourceId", "previousValue", "newValue", reason, "createdAt"
+FROM "AuditLog"
+ORDER BY "createdAt" DESC
+LIMIT 50;
+```
+
+### Verifying End-to-End Persistence After Creating a Tender
+
+1. Log in as a **Department Officer** in the web app and create a new tender.
+2. Run in `psql` / pgAdmin / DBeaver:
+   ```sql
+   SELECT id, "tenderNumber", title, status, "verificationStatus", "createdById", "createdAt"
+   FROM "Tender"
+   ORDER BY "createdAt" DESC
+   LIMIT 5;
+   ```
+3. Confirm the new row appears immediately with `"verificationStatus" = 'PENDING_REVIEW'` and a corresponding `'TENDER_CREATED'` entry in `"AuditLog"`.
+4. Approve, reject, suspend, or archive it in `/super-admin`, then re-run the `TenderReview` query above to verify the immutable decision row.
+
+---
+
+## 6. Super Admin Initial Bootstrap (CLI Only — No Hardcoded Passwords)
+
+Never self-register or hardcode a `SUPER_ADMIN` password. Provision an initial Super Admin from the backend CLI:
+
+```bash
+SUPER_ADMIN_EMAIL="superadmin@tendertrace.gov.in" \
+SUPER_ADMIN_PASSWORD="<STRONG_MIN_12_CHAR_PASSWORD>" \
+SUPER_ADMIN_NAME="Platform Governance Super Admin" \
+npm run superadmin:bootstrap --workspace=@tendertrace/backend
+```

@@ -7,7 +7,7 @@
 - [x] Setup architecture and tracking documentation files
 
 ## Phase 1: Monorepo & Environment Setup
-- [x] Setup root `package.json` with npm workspaces (`packages/backend`, `packages/frontend`, `packages/contracts`, `packages/shared`)
+- [x] Setup root `package.json` with npm workspaces (`frontend`, `backend`, `admin`, `packages/contracts`, `packages/shared`)
 - [x] Setup TypeScript configurations (`tsconfig.base.json`, workspace tsconfigs)
 - [x] Setup shared types and constants package/directory
 - [x] Configure Tailwind CSS, Vite, and testing tools

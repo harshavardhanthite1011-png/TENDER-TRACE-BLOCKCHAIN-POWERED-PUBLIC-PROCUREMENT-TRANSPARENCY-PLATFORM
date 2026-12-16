@@ -92,8 +92,9 @@ flowchart TD
 
 ### Component Breakdown
 
-- **`packages/frontend`**: Role-specific dashboards (Admin, Department Officer, Contractor, Engineer, Finance Officer, Auditor) plus the Public Transparency Portal and MetaMask transaction integration (`Web3Context`).
-- **`packages/backend`**: Express REST API (`Auth`, `Tenders`, `Bids`, `Projects`, `Milestones`, `Payments`, `Documents`, `Audits`, `Public`), JWT/RBAC middleware, `BlockchainSyncService` on-chain receipt verification, and `PrismaPersistenceStore`.
+- **`frontend`**: Public & Role-facing React + Vite application (`http://localhost:5173`) featuring Public Transparency, Admin, Department Officer, Contractor, Engineer, Finance Officer, and Auditor dashboards plus MetaMask integration (`Web3Context`).
+- **`admin`**: Standalone Super Admin Governance & Database Oversight React + Vite application (`http://localhost:5174`) enforcing strict `SUPER_ADMIN` access for tender verification, archival, PostgreSQL table inspection, CSV export, and audit trails.
+- **`backend`**: Authoritative Express REST API (`http://localhost:5000/api/v1`), JWT/RBAC middleware, `BlockchainSyncService` on-chain receipt verification, `PrismaPersistenceStore` (PostgreSQL), and Super Admin APIs.
 - **`packages/contracts`**: Four modular Solidity contracts (`TenderManagement`, `BiddingSystem`, `MilestoneManagement`, `FundManagement`), Hardhat test suites, and crash-safe deployment recovery tooling (`deploymentRecovery.ts`).
 - **`packages/shared`**: Shared TypeScript constants, Sepolia chain ID configuration, INR formatting utilities, and deterministic on-chain ID resolvers.
 
@@ -186,8 +187,8 @@ TenderTrace uses **Ethereum Sepolia (Chain ID: `11155111`)** as its sole applica
 
 Synchronized Sepolia deployment artifacts (containing public contract addresses, ABIs, and deployment transaction hashes) are stored in:
 - `packages/contracts/deployments/sepolia/contractsDeployment.json`
-- `packages/backend/src/config/contractsDeployment.json`
-- `packages/frontend/src/config/contractsDeployment.json`
+- `backend/src/config/contractsDeployment.json`
+- `frontend/src/config/contractsDeployment.json`
 
 ---
 
@@ -240,17 +241,29 @@ npm run db:seed
 
 ### 5. Local Development
 
-Start both the backend REST API (`http://localhost:5000/api/v1`) and React frontend (`http://localhost:5173`):
+Start the backend REST API (`http://localhost:5000/api/v1`), public React frontend (`http://localhost:5173`), and standalone Super Admin portal (`http://localhost:5174`) together:
 
 ```bash
 npm run dev
 ```
 
-Or run them in separate terminals:
+Or run each application independently from its own directory in separate terminals:
 
 ```bash
-npm run dev:backend
-npm run dev:frontend
+# Terminal 1: Backend API
+cd backend
+npm install
+npm run dev
+
+# Terminal 2: Public & Role Frontend
+cd frontend
+npm install
+npm run dev
+
+# Terminal 3: Super Admin Governance Portal
+cd admin
+npm install
+npm run dev
 ```
 
 > **Note:** The running frontend and backend target **Ethereum Sepolia (`11155111`) exclusively**. Hardhat (`31337`) is retained strictly for Solidity compilation (`npm run contracts:compile`) and automated contract/recovery test suites.
@@ -270,8 +283,9 @@ npm test --workspace=@tendertrace/backend
 
 # 3. TypeScript checks across all workspaces
 ./node_modules/.bin/tsc --noEmit -p packages/shared/tsconfig.json
-./node_modules/.bin/tsc --noEmit -p packages/backend/tsconfig.json
-./node_modules/.bin/tsc --noEmit -p packages/frontend/tsconfig.json
+./node_modules/.bin/tsc --noEmit -p backend/tsconfig.json
+./node_modules/.bin/tsc --noEmit -p frontend/tsconfig.json
+./node_modules/.bin/tsc --noEmit -p admin/tsconfig.json
 ./node_modules/.bin/tsc --noEmit -p packages/contracts/tsconfig.json
 
 # 4. Full monorepo build

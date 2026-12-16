@@ -10,6 +10,7 @@ export const SEPOLIA_NETWORK_NAME = 'Ethereum Sepolia';
 export const SEPOLIA_EXPLORER_BASE_URL = 'https://sepolia.etherscan.io';
 
 export enum UserRole {
+  SUPER_ADMIN = 'SUPER_ADMIN',
   GOVERNMENT_ADMIN = 'GOVERNMENT_ADMIN',
   DEPARTMENT_OFFICER = 'DEPARTMENT_OFFICER',
   CONTRACTOR = 'CONTRACTOR',
@@ -17,6 +18,15 @@ export enum UserRole {
   FINANCE_OFFICER = 'FINANCE_OFFICER',
   AUDITOR = 'AUDITOR',
   PUBLIC = 'PUBLIC'
+}
+
+export enum TenderVerificationStatus {
+  PENDING_REVIEW = 'PENDING_REVIEW',
+  VERIFIED = 'VERIFIED',
+  REJECTED = 'REJECTED',
+  SUSPENDED = 'SUSPENDED',
+  CANCELLED = 'CANCELLED',
+  ARCHIVED = 'ARCHIVED'
 }
 
 export enum TenderStatus {

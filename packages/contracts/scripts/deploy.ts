@@ -513,8 +513,8 @@ async function main() {
   };
 
   if (isSepolia) {
-    syncTarget(path.resolve(__dirname, "../../frontend/src/config/contractsDeployment.json"), "frontend");
-    syncTarget(path.resolve(__dirname, "../../backend/src/config/contractsDeployment.json"), "backend");
+    syncTarget(path.resolve(__dirname, "../../../frontend/src/config/contractsDeployment.json"), "frontend");
+    syncTarget(path.resolve(__dirname, "../../../backend/src/config/contractsDeployment.json"), "backend");
   } else {
     console.log("ℹ️ Local Hardhat deployment saved only under packages/contracts/deployments/localhost (Option B: application runtime targets Sepolia 11155111 exclusively).");
   }
