@@ -16,19 +16,29 @@
 
 ---
 
-## 🌐 Live Application
+## 🌐 Live Application & Deployed Contracts
 
-**LIVE PROJECT:** https://tender-trace-blockchain-powered-pub.vercel.app/
+- **Live Vercel App:** https://tender-trace-blockchain-powered-pub.vercel.app/
 
-> **[🚀 Launch TenderTrace — Live Application](https://tender-trace-blockchain-powered-pub.vercel.app/)**
+> **[🚀 Launch TenderTrace — Live Application on Vercel](https://tender-trace-blockchain-powered-pub.vercel.app/)**
 
-> **Deployment Note:** The URL above hosts the deployed TenderTrace web frontend ([`frontend/vercel.json`](frontend/vercel.json)). Full end-to-end interactive operations require the companion Express REST API ([`backend/`](backend/)), standalone Super Admin portal ([`admin/`](admin/)), a hosted PostgreSQL database, and MetaMask configured on **Ethereum Sepolia (Chain ID `11155111`)**. See [Deployment](#-deployment) for exact service status and configuration details.
+### Deployed Smart Contracts (Ethereum Sepolia — Chain ID `11155111`)
+
+| Contract | Address | Block | Explorer |
+|---|---|---|---|
+| `TenderManagement` | `0x67F97d7F5751dAAb663eaA187aeAFBA7D2ADB653` | `12283385` | [Sepolia Etherscan](https://sepolia.etherscan.io/address/0x67F97d7F5751dAAb663eaA187aeAFBA7D2ADB653) |
+| `BiddingSystem` | `0x742A6fd2979d193dF4dc74b9688b875AD49d3B39` | `12283387` | [Sepolia Etherscan](https://sepolia.etherscan.io/address/0x742A6fd2979d193dF4dc74b9688b875AD49d3B39) |
+| `MilestoneManagement` | `0x70d97c09F3527d9853318cD16E37E2E2e7d0C8bC` | `12283389` | [Sepolia Etherscan](https://sepolia.etherscan.io/address/0x70d97c09F3527d9853318cD16E37E2E2e7d0C8bC) |
+| `FundManagement` | `0x9b051130A43850B9E9e5d239cDbCa0c01D0Bac9a` | `12283391` | [Sepolia Etherscan](https://sepolia.etherscan.io/address/0x9b051130A43850B9E9e5d239cDbCa0c01D0Bac9a) |
+
+> **Deployment Note:** The Vercel URL above hosts the deployed TenderTrace web frontend ([`frontend/vercel.json`](frontend/vercel.json)). Full end-to-end interactive operations require the companion Express REST API ([`backend/`](backend/)), standalone Super Admin portal ([`admin/`](admin/)), a hosted PostgreSQL database, and MetaMask configured on **Ethereum Sepolia (Chain ID `11155111`)**. See [Deployment](#-deployment) for exact service status and configuration details.
 
 ---
 
 <details>
 <summary><strong>Quick Navigation</strong></summary>
 
+- [Live Application & Deployed Contracts](#-live-application--deployed-contracts)
 - [Project Overview](#-project-overview)
 - [Key Features](#-key-features)
 - [Technology Stack](#-technology-stack)
@@ -369,12 +379,12 @@ TenderTrace deploys four modular Solidity `0.8.24` contracts using OpenZeppelin 
 
 Verified from [`contractsDeployment.json`](packages/contracts/deployments/sepolia/contractsDeployment.json) (synchronized identically in [`backend/src/config/contractsDeployment.json`](backend/src/config/contractsDeployment.json) and [`frontend/src/config/contractsDeployment.json`](frontend/src/config/contractsDeployment.json)):
 
-| Contract | Sepolia Address | Sepolia Etherscan |
-|---|---|---|
-| `TenderManagement` | `0x67F97d7F5751dAAb663eaA187aeAFBA7D2ADB653` | [Inspect on Sepolia Etherscan](https://sepolia.etherscan.io/address/0x67F97d7F5751dAAb663eaA187aeAFBA7D2ADB653) |
-| `BiddingSystem` | `0x742A6fd2979d193dF4dc74b9688b875AD49d3B39` | [Inspect on Sepolia Etherscan](https://sepolia.etherscan.io/address/0x742A6fd2979d193dF4dc74b9688b875AD49d3B39) |
-| `MilestoneManagement` | `0x70d97c09F3527d9853318cD16E37E2E2e7d0C8bC` | [Inspect on Sepolia Etherscan](https://sepolia.etherscan.io/address/0x70d97c09F3527d9853318cD16E37E2E2e7d0C8bC) |
-| `FundManagement` | `0x9b051130A43850B9E9e5d239cDbCa0c01D0Bac9a` | [Inspect on Sepolia Etherscan](https://sepolia.etherscan.io/address/0x9b051130A43850B9E9e5d239cDbCa0c01D0Bac9a) |
+| Contract | Sepolia Address | Deployment Block | Deployment Transaction | Sepolia Etherscan |
+|---|---|---|---|---|
+| `TenderManagement` | `0x67F97d7F5751dAAb663eaA187aeAFBA7D2ADB653` | `12283385` | [`0x756b...aaee`](https://sepolia.etherscan.io/tx/0x756bafa8d84273a3b71f51a84c7186090b2bd2bf9f71edaaeda8e1f47888aaee) | [Inspect Contract](https://sepolia.etherscan.io/address/0x67F97d7F5751dAAb663eaA187aeAFBA7D2ADB653) |
+| `BiddingSystem` | `0x742A6fd2979d193dF4dc74b9688b875AD49d3B39` | `12283387` | [`0x8777...1690`](https://sepolia.etherscan.io/tx/0x87778c2009ad0b9b4d3cf4e5ee60fead72a9c3eeda6fe195c0713d348ce71690) | [Inspect Contract](https://sepolia.etherscan.io/address/0x742A6fd2979d193dF4dc74b9688b875AD49d3B39) |
+| `MilestoneManagement` | `0x70d97c09F3527d9853318cD16E37E2E2e7d0C8bC` | `12283389` | [`0xee80...b74c`](https://sepolia.etherscan.io/tx/0xee8092445e68a8cb3f89b375938907deb1fafb8818d2e5eeffa93df64532b74c) | [Inspect Contract](https://sepolia.etherscan.io/address/0x70d97c09F3527d9853318cD16E37E2E2e7d0C8bC) |
+| `FundManagement` | `0x9b051130A43850B9E9e5d239cDbCa0c01D0Bac9a` | `12283391` | [`0xa2a4...f252`](https://sepolia.etherscan.io/tx/0xa2a45052cddf0562e6ff76a3e9a73a2da2942c66206aef9ff0fd30fc9500f252) | [Inspect Contract](https://sepolia.etherscan.io/address/0x9b051130A43850B9E9e5d239cDbCa0c01D0Bac9a) |
 
 ### Key On-Chain & Verification Safeguards
 - **Sealed Bid Domain Separation:** `BiddingSystem.computeCommitmentV2` hashes `keccak256("TENDERTRACE_BID_V2")`, `block.chainid`, `address(this)`, `tenderId`, `msg.sender`, `amountPaise`, and `nonce`, eliminating bid copying and replay across contracts/chains.
