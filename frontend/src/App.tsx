@@ -10,6 +10,7 @@ import { LandingPage } from './pages/LandingPage';
 import { LoginPage } from './pages/LoginPage';
 import { PublicTransparencyPage } from './pages/PublicTransparencyPage';
 import { PublicProjectDetailPage } from './pages/PublicProjectDetailPage';
+import { ContractDetailPage } from './pages/ContractDetailPage';
 import { GovernmentDashboard } from './pages/GovernmentDashboard';
 import { ContractorDashboard } from './pages/ContractorDashboard';
 import { EngineerDashboard } from './pages/EngineerDashboard';
@@ -52,6 +53,25 @@ export function App() {
                 <Route path="/transparency" element={<PublicTransparencyPage />} />
                 <Route path="/projects/:id" element={<PublicProjectDetailPage />} />
                 <Route path="/login" element={<LoginPage />} />
+
+                {/* Authenticated Contract Details & Milestone Oversight */}
+                <Route
+                  path="/contracts/:id"
+                  element={
+                    <ProtectedRoute
+                      allowedRoles={[
+                        'GOVERNMENT_ADMIN',
+                        'DEPARTMENT_OFFICER',
+                        'CONTRACTOR',
+                        'ENGINEER',
+                        'FINANCE_OFFICER',
+                        'AUDITOR',
+                      ]}
+                    >
+                      <ContractDetailPage />
+                    </ProtectedRoute>
+                  }
+                />
 
                 {/* Role Protected Dashboards */}
                 <Route

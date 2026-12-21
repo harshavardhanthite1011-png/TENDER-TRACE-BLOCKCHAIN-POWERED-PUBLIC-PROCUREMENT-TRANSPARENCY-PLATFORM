@@ -22,6 +22,7 @@ export const PublicTransparencyPage: React.FC = () => {
   const [selectedStatus, setSelectedStatus] = useState('');
   const [selectedCategory, setSelectedCategory] = useState('');
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
 
   // Grievance modal
   const [complaintModalOpen, setComplaintModalOpen] = useState(false);
@@ -39,6 +40,7 @@ export const PublicTransparencyPage: React.FC = () => {
 
   const fetchData = async () => {
     setLoading(true);
+    setLoadError(null);
     try {
       const [tendersRes, projectsRes] = await Promise.all([
         api.get('/public/tenders', {
@@ -197,13 +199,23 @@ export const PublicTransparencyPage: React.FC = () => {
 
                 {/* Milestones Preview Bar */}
                 <div className="pt-4 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
-                  <div className="flex items-center space-x-3 text-xs text-slate-600">
+                  <div className="flex items-center space-x-3 text-xs text-slate-600 flex-wrap gap-y-1">
                     <span className="flex items-center space-x-1">
                       <Layers className="w-3.5 h-3.5 text-slate-400" />
-                      <span>{p.milestones?.length || 4} Sequential Milestones</span>
+                      {(p.milestonesCount ?? p.milestones?.length ?? 0) > 0 ? (
+                        <span>{p.milestonesCount ?? p.milestones.length} Configured Milestone(s)</span>
+                      ) : (
+                        <span className="text-amber-700 font-medium">Milestone schedule pending configuration</span>
+                      )}
                     </span>
                     <span>•</span>
-                    <span>Contractor: <strong className="text-slate-800">{p.contractor?.companyName || 'Apex Infra Projects'}</strong></span>
+                    <span>Contractor: <strong className="text-slate-800">{p.contractor?.companyName || 'Assigned Contractor'}</strong></span>
+                    {p.tender?.tenderNumber && (
+                      <>
+                        <span>•</span>
+                        <span className="font-mono text-[11px] text-slate-500">Tender: {p.tender.tenderNumber}</span>
+                      </>
+                    )}
                   </div>
 
                   <Link

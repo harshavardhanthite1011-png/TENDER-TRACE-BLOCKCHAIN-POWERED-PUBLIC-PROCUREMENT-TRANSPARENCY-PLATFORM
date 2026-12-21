@@ -7,6 +7,7 @@ const router = Router();
 router.get('/overview', PublicController.getPlatformOverview);
 router.get('/tenders', PublicController.listPublicTenders);
 router.get('/projects/:id', PublicController.getPublicProjectDetails);
+router.get('/projects/:id/milestones', PublicController.getPublicProjectMilestones);
 router.get('/verify-transaction/:txHash', PublicController.verifyBlockchainTransaction);
 router.post('/complaints', PublicController.submitComplaint);
 

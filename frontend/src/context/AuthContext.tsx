@@ -40,7 +40,12 @@ export const DEMO_USERS: Record<string, { email: string; label: string; roleName
   [UserRole.CONTRACTOR]: {
     email: 'contact@apexinfra.com',
     label: 'Vikram Mehta (Apex Infra Projects)',
-    roleName: 'Contractor (L1 Bidder)',
+    roleName: 'Contractor 1 (Apex Infra)',
+  },
+  CONTRACTOR_2: {
+    email: 'contact@bharatinfra.com',
+    label: 'Suresh Nair (Bharat Infrastructure Consortium)',
+    roleName: 'Contractor 2 (Bharat Infra)',
   },
   [UserRole.ENGINEER]: {
     email: 'engineer@inspections.gov.in',

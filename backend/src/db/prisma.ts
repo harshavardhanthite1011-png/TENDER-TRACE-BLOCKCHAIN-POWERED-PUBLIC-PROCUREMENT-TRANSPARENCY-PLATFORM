@@ -87,7 +87,102 @@ export class ResilientDbStore {
   }
 
   getContractors() {
-    return this.data.contractors;
+    return this.data.contractors.filter((c) => {
+      const type = String((c as any).contractorType || '').toUpperCase();
+      const reg = String(c.registrationNumber || '').toUpperCase();
+      return type !== 'DEMO' && reg !== 'DEMO-TT-001';
+    });
+  }
+
+  getContractorById(id: string) {
+    return this.data.contractors.find((c) => c.id === id) || null;
+  }
+
+  findContractorByWallet(walletAddress: string) {
+    return (
+      this.data.contractors.find(
+        (c) => c.walletAddress && c.walletAddress.toLowerCase() === walletAddress.toLowerCase()
+      ) || null
+    );
+  }
+
+  upsertRegisteredContractor(data: {
+    walletAddress: string;
+    companyName: string;
+    registrationNumber: string;
+    panNumber?: string | null;
+    gstin?: string | null;
+    isVerified?: boolean;
+    blockchainTxHash?: string | null;
+    contractAddress?: string | null;
+    blockNumber?: bigint;
+    gasUsed?: bigint;
+    isSimulated?: boolean;
+    actorId?: string | null;
+    actorRole?: string | null;
+    auditIp?: string | null;
+  }) {
+    const existing = this.findContractorByWallet(data.walletAddress);
+    let record: any;
+    let created = false;
+    if (existing) {
+      Object.assign(existing, {
+        walletAddress: data.walletAddress,
+        companyName: data.companyName || existing.companyName,
+        registrationNumber: data.registrationNumber || existing.registrationNumber,
+        isVerified: data.isVerified ?? true,
+        updatedAt: new Date(),
+      });
+      record = existing;
+    } else {
+      created = true;
+      record = {
+        id: `contractor-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
+        companyName: data.companyName,
+        registrationNumber: data.registrationNumber,
+        panNumber: data.panNumber,
+        gstin: data.gstin,
+        walletAddress: data.walletAddress,
+        isVerified: data.isVerified ?? true,
+        rating: null,
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      };
+      this.data.contractors.push(record);
+    }
+
+    if (data.blockchainTxHash && !this.findBlockchainTx(data.blockchainTxHash)) {
+      this.createBlockchainTx({
+        txHash: data.blockchainTxHash,
+        contractName: 'BiddingSystem',
+        contractAddress: (data.contractAddress || '').toLowerCase(),
+        methodName: 'registerContractor',
+        blockNumber: data.blockNumber ?? 0n,
+        gasUsed: data.gasUsed ?? 0n,
+        status: data.isSimulated ? 'SIMULATED' : 'CONFIRMED',
+        isSimulated: Boolean(data.isSimulated),
+        entityType: 'Contractor',
+        entityId: record.id,
+      });
+    }
+
+    this.createAuditLog({
+      userId: data.actorId || null,
+      userRole: data.actorRole || null,
+      action: 'CONTRACTOR_REGISTERED',
+      resourceType: 'Contractor',
+      resourceId: record.id,
+      newValue: 'VERIFIED',
+      blockchainTxHash: data.blockchainTxHash || null,
+      details: {
+        companyName: record.companyName,
+        registrationNumber: record.registrationNumber,
+        walletAddress: record.walletAddress,
+      },
+      ipAddress: data.auditIp || null,
+    });
+
+    return { contractor: record, created };
   }
 
   getDepartments() {
@@ -172,12 +267,29 @@ export class ResilientDbStore {
     return max + 1n;
   }
 
-  private assertUniqueOnChainId(items: any[], field: string, candidate: any, ignoreId?: string) {
+  private indexerCheckpoints: Map<string, any> = new Map();
+
+  private assertUniqueOnChainId(
+    items: any[],
+    field: string,
+    candidate: any,
+    ignoreId?: string,
+    scope?: { chainId?: number | null; contractAddress?: string | null }
+  ) {
     if (candidate === undefined || candidate === null || candidate === '') return;
     const target = BigInt(candidate);
-    const duplicate = items.find(
-      (item) => item.id !== ignoreId && item[field] !== undefined && item[field] !== null && BigInt(item[field]) === target
-    );
+    const scopeChainId = scope?.chainId ?? null;
+    const scopeAddr = scope?.contractAddress ? scope.contractAddress.toLowerCase() : null;
+    const duplicate = items.find((item) => {
+      if (item.id === ignoreId || item[field] === undefined || item[field] === null) return false;
+      if (BigInt(item[field]) !== target) return false;
+      if (scope) {
+        const itemChainId = item.chainId ?? null;
+        const itemAddr = item.contractAddress ? String(item.contractAddress).toLowerCase() : null;
+        return itemChainId === scopeChainId && itemAddr === scopeAddr;
+      }
+      return true;
+    });
     if (duplicate) {
       throw Object.assign(new Error(`DUPLICATE_ON_CHAIN_ID: ${field}=${target.toString()} already assigned to record ${duplicate.id}.`), {
         statusCode: 409,
@@ -189,7 +301,16 @@ export class ResilientDbStore {
     const resolvedOnChainId = tenderData.onChainTenderId !== undefined && tenderData.onChainTenderId !== null
       ? BigInt(tenderData.onChainTenderId)
       : this.getNextOnChainId(this.data.tenders, 'onChainTenderId');
-    this.assertUniqueOnChainId(this.data.tenders, 'onChainTenderId', resolvedOnChainId);
+    const chainId = tenderData.chainId !== undefined && tenderData.chainId !== null
+      ? Number(tenderData.chainId)
+      : null;
+    const contractAddress = tenderData.contractAddress
+      ? String(tenderData.contractAddress).toLowerCase()
+      : null;
+    this.assertUniqueOnChainId(this.data.tenders, 'onChainTenderId', resolvedOnChainId, undefined, {
+      chainId,
+      contractAddress,
+    });
 
     const newTender = {
       id: `tender-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
@@ -197,6 +318,16 @@ export class ResilientDbStore {
       verificationStatus: 'PENDING_REVIEW',
       isSuspicious: false,
       isArchived: false,
+      chainId,
+      contractAddress,
+      blockchainNetwork: tenderData.blockchainNetwork || null,
+      blockNumber: tenderData.blockNumber !== undefined && tenderData.blockNumber !== null
+        ? BigInt(tenderData.blockNumber)
+        : null,
+      eventLogIndex: tenderData.eventLogIndex !== undefined && tenderData.eventLogIndex !== null
+        ? Number(tenderData.eventLogIndex)
+        : null,
+      syncStatus: tenderData.syncStatus || (tenderData.blockchainTxHash ? 'SYNCED' : 'LOCAL_ONLY'),
       createdAt: new Date(),
       updatedAt: new Date(),
       ...tenderData,
@@ -204,6 +335,215 @@ export class ResilientDbStore {
     };
     this.data.tenders.unshift(newTender);
     return newTender;
+  }
+
+  findTenderByChainIdentity(params: {
+    chainId?: number | null;
+    contractAddress?: string | null;
+    onChainTenderId?: bigint | number | string | null;
+    txHash?: string | null;
+  }) {
+    if (params.txHash) {
+      const byTx = this.data.tenders.find(
+        (t) => t.blockchainTxHash && t.blockchainTxHash.toLowerCase() === params.txHash!.toLowerCase()
+      );
+      if (byTx) {
+        return { ...byTx, department: this.data.departments.find((d) => d.id === byTx.departmentId) };
+      }
+    }
+    if (
+      params.chainId !== undefined &&
+      params.chainId !== null &&
+      params.contractAddress &&
+      params.onChainTenderId !== undefined &&
+      params.onChainTenderId !== null
+    ) {
+      const targetOnChainId = BigInt(params.onChainTenderId);
+      const found = this.data.tenders.find(
+        (t) =>
+          (t.chainId ?? null) === Number(params.chainId) &&
+          String(t.contractAddress || '').toLowerCase() === params.contractAddress!.toLowerCase() &&
+          t.onChainTenderId !== undefined &&
+          t.onChainTenderId !== null &&
+          BigInt(t.onChainTenderId) === targetOnChainId
+      );
+      if (found) {
+        return { ...found, department: this.data.departments.find((d) => d.id === found.departmentId) };
+      }
+    }
+    return null;
+  }
+
+  upsertSyncedTender(data: {
+    onChainTenderId: bigint;
+    tenderNumber: string;
+    title: string;
+    description?: string;
+    category?: string;
+    location?: string;
+    estimatedBudgetPaise: bigint;
+    bidOpeningDate: Date;
+    bidClosingDate: Date;
+    blockchainTxHash: string;
+    chainId: number;
+    contractAddress: string;
+    blockchainNetwork: string;
+    blockNumber: bigint;
+    eventLogIndex: number;
+    gasUsed?: bigint;
+    departmentId?: string;
+    createdById?: string | null;
+    creatorWalletAddress?: string | null;
+    actorId?: string | null;
+    actorRole?: string | null;
+    auditIp?: string | null;
+  }) {
+    const normalizedAddr = data.contractAddress.toLowerCase();
+    const existing = this.data.tenders.find(
+      (t) =>
+        (t.blockchainTxHash && t.blockchainTxHash.toLowerCase() === data.blockchainTxHash.toLowerCase()) ||
+        ((t.chainId ?? null) === data.chainId &&
+          String(t.contractAddress || '').toLowerCase() === normalizedAddr &&
+          t.onChainTenderId !== undefined &&
+          t.onChainTenderId !== null &&
+          BigInt(t.onChainTenderId) === BigInt(data.onChainTenderId))
+    );
+
+    if (existing) {
+      Object.assign(existing, {
+        onChainTenderId: BigInt(data.onChainTenderId),
+        blockchainTxHash: existing.blockchainTxHash || data.blockchainTxHash,
+        chainId: data.chainId,
+        contractAddress: normalizedAddr,
+        blockchainNetwork: data.blockchainNetwork,
+        blockNumber: data.blockNumber,
+        eventLogIndex: data.eventLogIndex,
+        syncStatus: 'SYNCED',
+        updatedAt: new Date(),
+      });
+      return {
+        tender: { ...existing, department: this.data.departments.find((d) => d.id === existing.departmentId) },
+        created: false,
+        alreadySynced: true,
+      };
+    }
+
+    let resolvedCreatedById = data.createdById || null;
+    let resolvedDepartmentId = data.departmentId || null;
+    if ((!resolvedCreatedById || !resolvedDepartmentId) && data.creatorWalletAddress) {
+      const creatorUser = this.findUserByWallet(data.creatorWalletAddress);
+      if (creatorUser) {
+        resolvedCreatedById = resolvedCreatedById || creatorUser.id;
+        resolvedDepartmentId = resolvedDepartmentId || creatorUser.departmentId;
+      }
+    }
+    if (!resolvedDepartmentId) {
+      resolvedDepartmentId = this.data.departments[0]?.id;
+    }
+
+    let candidateNumber = data.tenderNumber;
+    if (this.data.tenders.some((t) => t.tenderNumber === candidateNumber)) {
+      candidateNumber = `${data.tenderNumber}-C${data.chainId}-${data.onChainTenderId.toString()}`;
+    }
+
+    const created = {
+      id: `tender-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
+      tenderNumber: candidateNumber,
+      title: data.title,
+      description: data.description || `On-chain verified tender ${data.tenderNumber} registered on ${data.blockchainNetwork}.`,
+      departmentId: resolvedDepartmentId,
+      estimatedBudgetPaise: BigInt(data.estimatedBudgetPaise),
+      category: data.category || 'Roads & Infrastructure',
+      location: data.location || 'Maharashtra',
+      status: 'DRAFT',
+      bidOpeningDate: data.bidOpeningDate,
+      bidClosingDate: data.bidClosingDate,
+      onChainTenderId: BigInt(data.onChainTenderId),
+      blockchainTxHash: data.blockchainTxHash,
+      chainId: data.chainId,
+      contractAddress: normalizedAddr,
+      blockchainNetwork: data.blockchainNetwork,
+      blockNumber: data.blockNumber,
+      eventLogIndex: data.eventLogIndex,
+      syncStatus: 'SYNCED',
+      createdById: resolvedCreatedById,
+      verificationStatus: 'PENDING_REVIEW',
+      isSuspicious: false,
+      isArchived: false,
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    };
+    this.data.tenders.unshift(created);
+
+    if (!this.findBlockchainTx(data.blockchainTxHash)) {
+      this.createBlockchainTx({
+        txHash: data.blockchainTxHash,
+        contractName: 'TenderManagement',
+        contractAddress: normalizedAddr,
+        methodName: 'createTender',
+        network: data.blockchainNetwork,
+        blockNumber: data.blockNumber,
+        gasUsed: data.gasUsed ?? 0n,
+        status: 'CONFIRMED',
+        isSimulated: false,
+        entityType: 'Tender',
+        entityId: created.id,
+      });
+    }
+
+    this.createAuditLog({
+      userId: data.actorId || resolvedCreatedById || null,
+      userRole: data.actorRole || null,
+      action: 'TENDER_SYNCED_FROM_CHAIN',
+      resourceType: 'Tender',
+      resourceId: created.id,
+      newValue: 'SYNCED',
+      blockchainTxHash: data.blockchainTxHash,
+      details: {
+        tenderNumber: created.tenderNumber,
+        onChainTenderId: data.onChainTenderId.toString(),
+        chainId: data.chainId,
+        blockNumber: data.blockNumber.toString(),
+        eventLogIndex: data.eventLogIndex,
+      },
+      ipAddress: data.auditIp || null,
+    });
+
+    return {
+      tender: { ...created, department: this.data.departments.find((d) => d.id === created.departmentId) },
+      created: true,
+      alreadySynced: false,
+    };
+  }
+
+  getIndexerCheckpoint(chainId: number, contractAddress: string, contractName: string) {
+    const key = `${chainId}:${contractAddress.toLowerCase()}:${contractName}`;
+    return this.indexerCheckpoints.get(key) || null;
+  }
+
+  saveIndexerCheckpoint(data: {
+    chainId: number;
+    network: string;
+    contractName: string;
+    contractAddress: string;
+    lastProcessedBlock: bigint;
+    lastError?: string | null;
+  }) {
+    const normalizedAddr = data.contractAddress.toLowerCase();
+    const key = `${data.chainId}:${normalizedAddr}:${data.contractName}`;
+    const record = {
+      id: key,
+      chainId: data.chainId,
+      network: data.network,
+      contractName: data.contractName,
+      contractAddress: normalizedAddr,
+      lastProcessedBlock: BigInt(data.lastProcessedBlock),
+      lastSyncedAt: new Date(),
+      lastError: data.lastError ?? null,
+      updatedAt: new Date(),
+    };
+    this.indexerCheckpoints.set(key, record);
+    return record;
   }
 
   updateTender(id: string, updates: any) {
@@ -257,13 +597,37 @@ export class ResilientDbStore {
   }
 
   // Projects & Milestones
-  getProjects() {
-    return this.data.projects.map((p) => {
+  getProjects(filters: { contractorId?: string; tenderId?: string } = {}) {
+    let list = [...this.data.projects];
+    if (filters.contractorId) {
+      list = list.filter((p) => p.contractorId === filters.contractorId);
+    }
+    if (filters.tenderId) {
+      list = list.filter((p) => p.tenderId === filters.tenderId);
+    }
+    list.sort((a, b) => new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime());
+
+    return list.map((p) => {
       const department = this.data.departments.find((d) => d.id === p.departmentId);
       const contractor = this.data.contractors.find((c) => c.id === p.contractorId);
-      const milestones = this.data.milestones.filter((m) => m.projectId === p.id);
-      return { ...p, department, contractor, milestones };
+      const tender = this.data.tenders.find((t) => t.id === p.tenderId) || null;
+      const payments = this.data.payments.filter((py) => py.projectId === p.id);
+      const milestones = this.data.milestones
+        .filter((m) => m.projectId === p.id)
+        .sort((a, b) => a.sequenceNumber - b.sequenceNumber)
+        .map((m) => ({
+          ...m,
+          evidence: this.data.evidence.filter((e) => e.milestoneId === m.id),
+          approvals: this.data.approvals.filter((a) => a.entityId === m.id),
+          payment: payments.find((py) => py.milestoneId === m.id) || null,
+        }));
+      return { ...p, department, contractor, tender, milestones, payments };
     });
+  }
+
+  getProjectByTenderId(tenderId: string) {
+    const project = this.data.projects.find((p) => p.tenderId === tenderId);
+    return project ? this.getProjectById(project.id) : null;
   }
 
   getProjectById(id: string) {
@@ -296,10 +660,19 @@ export class ResilientDbStore {
   }
 
   createProject(projectData: any) {
+    const chainId = projectData.chainId !== undefined && projectData.chainId !== null
+      ? Number(projectData.chainId)
+      : null;
+    const contractAddress = projectData.contractAddress
+      ? String(projectData.contractAddress).toLowerCase()
+      : null;
     const resolvedOnChainId = projectData.onChainProjectId !== undefined && projectData.onChainProjectId !== null
       ? BigInt(projectData.onChainProjectId)
       : this.getNextOnChainId(this.data.projects, 'onChainProjectId');
-    this.assertUniqueOnChainId(this.data.projects, 'onChainProjectId', resolvedOnChainId);
+    this.assertUniqueOnChainId(this.data.projects, 'onChainProjectId', resolvedOnChainId, undefined, {
+      chainId,
+      contractAddress,
+    });
 
     const newProject = {
       id: `prj-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
@@ -307,6 +680,8 @@ export class ResilientDbStore {
       budgetAllocated: false,
       status: 'INITIALIZED',
       createdAt: new Date(),
+      chainId,
+      contractAddress,
       ...projectData,
       onChainProjectId: resolvedOnChainId,
     };
@@ -318,7 +693,10 @@ export class ResilientDbStore {
     const project = this.data.projects.find((p) => p.id === id || p.projectCode === id);
     if (project) {
       if (updates.onChainProjectId !== undefined && updates.onChainProjectId !== null) {
-        this.assertUniqueOnChainId(this.data.projects, 'onChainProjectId', updates.onChainProjectId, project.id);
+        this.assertUniqueOnChainId(this.data.projects, 'onChainProjectId', updates.onChainProjectId, project.id, {
+          chainId: updates.chainId ?? project.chainId ?? null,
+          contractAddress: updates.contractAddress ?? project.contractAddress ?? null,
+        });
       }
       Object.assign(project, updates);
     }
@@ -330,14 +708,39 @@ export class ResilientDbStore {
   }
 
   createMilestone(milestoneData: any) {
+    const seqConflict = this.data.milestones.find(
+      (m) =>
+        m.projectId === milestoneData.projectId &&
+        Number(m.sequenceNumber) === Number(milestoneData.sequenceNumber)
+    );
+    if (seqConflict) {
+      throw Object.assign(
+        new Error(
+          `DUPLICATE_MILESTONE_SEQUENCE: Milestone sequence #${milestoneData.sequenceNumber} already exists for project ${milestoneData.projectId}.`
+        ),
+        { statusCode: 409 }
+      );
+    }
+
+    const chainId = milestoneData.chainId !== undefined && milestoneData.chainId !== null
+      ? Number(milestoneData.chainId)
+      : null;
+    const contractAddress = milestoneData.contractAddress
+      ? String(milestoneData.contractAddress).toLowerCase()
+      : null;
     const resolvedOnChainId = milestoneData.onChainMilestoneId !== undefined && milestoneData.onChainMilestoneId !== null
       ? BigInt(milestoneData.onChainMilestoneId)
       : this.getNextOnChainId(this.data.milestones, 'onChainMilestoneId');
-    this.assertUniqueOnChainId(this.data.milestones, 'onChainMilestoneId', resolvedOnChainId);
+    this.assertUniqueOnChainId(this.data.milestones, 'onChainMilestoneId', resolvedOnChainId, undefined, {
+      chainId,
+      contractAddress,
+    });
 
     const newMilestone = {
       id: `ms-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
       status: 'PENDING',
+      chainId,
+      contractAddress,
       ...milestoneData,
       onChainMilestoneId: resolvedOnChainId,
     };
@@ -345,18 +748,72 @@ export class ResilientDbStore {
     return newMilestone;
   }
 
+  getMilestonesByProjectId(projectId: string) {
+    return this.data.milestones
+      .filter((m) => m.projectId === projectId)
+      .sort((a, b) => a.sequenceNumber - b.sequenceNumber)
+      .map((m) => ({
+        ...m,
+        evidence: this.data.evidence.filter((e) => e.milestoneId === m.id),
+        approvals: this.data.approvals.filter((a) => a.entityId === m.id),
+        payment: this.data.payments.find((py) => py.milestoneId === m.id) || null,
+      }));
+  }
+
+  getMilestonesForContractor(contractorId: string) {
+    const ownedProjects = this.data.projects.filter((p) => p.contractorId === contractorId);
+    const ownedProjectMap = new Map(ownedProjects.map((p) => [p.id, p]));
+    return this.data.milestones
+      .filter((m) => ownedProjectMap.has(m.projectId))
+      .sort((a, b) => a.sequenceNumber - b.sequenceNumber)
+      .map((m) => {
+        const proj = ownedProjectMap.get(m.projectId)!;
+        const tender = this.data.tenders.find((t) => t.id === proj.tenderId) || null;
+        return {
+          ...m,
+          project: { ...proj, tender },
+          evidence: this.data.evidence.filter((e) => e.milestoneId === m.id),
+          approvals: this.data.approvals.filter((a) => a.entityId === m.id),
+          payment: this.data.payments.find((py) => py.milestoneId === m.id) || null,
+        };
+      });
+  }
+
+  getAllMilestones() {
+    return [...this.data.milestones]
+      .sort((a, b) => a.sequenceNumber - b.sequenceNumber)
+      .map((m) => {
+        const proj = this.data.projects.find((p) => p.id === m.projectId) || null;
+        const tender = proj ? this.data.tenders.find((t) => t.id === proj.tenderId) || null : null;
+        const contractor = proj ? this.data.contractors.find((c) => c.id === proj.contractorId) || null : null;
+        return {
+          ...m,
+          project: proj ? { ...proj, tender, contractor } : null,
+          evidence: this.data.evidence.filter((e) => e.milestoneId === m.id),
+          approvals: this.data.approvals.filter((a) => a.entityId === m.id),
+          payment: this.data.payments.find((py) => py.milestoneId === m.id) || null,
+        };
+      });
+  }
+
   getMilestoneById(id: string) {
     const ms = this.data.milestones.find((m) => m.id === id);
     if (!ms) return null;
+    const project = this.getProjectById(ms.projectId);
     const approvals = this.data.approvals.filter((a) => a.entityId === ms.id);
-    return { ...ms, approvals };
+    const evidence = this.data.evidence.filter((e) => e.milestoneId === ms.id);
+    const payment = this.data.payments.find((py) => py.milestoneId === ms.id) || null;
+    return { ...ms, project, approvals, evidence, payment };
   }
 
   updateMilestone(id: string, updates: any) {
     const milestone = this.data.milestones.find((m) => m.id === id);
     if (milestone) {
       if (updates.onChainMilestoneId !== undefined && updates.onChainMilestoneId !== null) {
-        this.assertUniqueOnChainId(this.data.milestones, 'onChainMilestoneId', updates.onChainMilestoneId, id);
+        this.assertUniqueOnChainId(this.data.milestones, 'onChainMilestoneId', updates.onChainMilestoneId, id, {
+          chainId: updates.chainId ?? milestone.chainId ?? null,
+          contractAddress: updates.contractAddress ?? milestone.contractAddress ?? null,
+        });
       }
       Object.assign(milestone, updates);
     }
@@ -413,10 +870,20 @@ export class ResilientDbStore {
   }
 
   createPayment(paymentData: any) {
+    const chainId =
+      paymentData.chainId !== undefined && paymentData.chainId !== null
+        ? Number(paymentData.chainId)
+        : null;
+    const contractAddress = paymentData.contractAddress
+      ? String(paymentData.contractAddress).toLowerCase()
+      : null;
     const resolvedOnChainId = paymentData.onChainPaymentId !== undefined && paymentData.onChainPaymentId !== null
       ? BigInt(paymentData.onChainPaymentId)
       : this.getNextOnChainId(this.data.payments, 'onChainPaymentId');
-    this.assertUniqueOnChainId(this.data.payments, 'onChainPaymentId', resolvedOnChainId);
+    this.assertUniqueOnChainId(this.data.payments, 'onChainPaymentId', resolvedOnChainId, undefined, {
+      chainId,
+      contractAddress,
+    });
 
     const newPayment = {
       id: `pay-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
@@ -429,6 +896,8 @@ export class ResilientDbStore {
       approvalCount: 0,
       approvers: [],
       isSimulated: false,
+      chainId,
+      contractAddress,
       ...paymentData,
       onChainPaymentId: resolvedOnChainId,
     };
@@ -440,10 +909,14 @@ export class ResilientDbStore {
     const payment = this.data.payments.find((p) => p.id === id);
     if (payment) {
       if (updates.onChainPaymentId !== undefined && updates.onChainPaymentId !== null) {
-        this.assertUniqueOnChainId(this.data.payments, 'onChainPaymentId', updates.onChainPaymentId, id);
+        this.assertUniqueOnChainId(this.data.payments, 'onChainPaymentId', updates.onChainPaymentId, id, {
+          chainId: updates.chainId ?? payment.chainId ?? null,
+          contractAddress: updates.contractAddress ?? payment.contractAddress ?? null,
+        });
       }
+      const prevStatus = payment.status;
       Object.assign(payment, updates);
-      if (updates.status === 'SETTLED') {
+      if (updates.status === 'SETTLED' && prevStatus !== 'SETTLED') {
         const project = this.data.projects.find((pr) => pr.id === payment.projectId);
         if (project) {
           project.disbursedAmountPaise = (project.disbursedAmountPaise || 0n) + payment.amountPaise;

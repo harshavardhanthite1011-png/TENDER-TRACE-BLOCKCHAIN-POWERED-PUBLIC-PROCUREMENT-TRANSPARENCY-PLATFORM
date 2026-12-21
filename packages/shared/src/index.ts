@@ -8,6 +8,17 @@ export const SEPOLIA_CHAIN_ID_BIGINT = 11155111n;
 export const SEPOLIA_CHAIN_ID_HEX = '0xaa36a7';
 export const SEPOLIA_NETWORK_NAME = 'Ethereum Sepolia';
 export const SEPOLIA_EXPLORER_BASE_URL = 'https://sepolia.etherscan.io';
+export const DESIGNATED_SUPER_ADMIN_EMAIL = 'harshavardhanthite1011@gmail.com';
+
+export function isDesignatedSuperAdminUser(
+  user?: { email?: string | null; role?: string | null } | null
+): boolean {
+  if (!user || !user.email || !user.role) return false;
+  return (
+    user.role === 'SUPER_ADMIN' &&
+    user.email.trim().toLowerCase() === DESIGNATED_SUPER_ADMIN_EMAIL
+  );
+}
 
 export enum UserRole {
   SUPER_ADMIN = 'SUPER_ADMIN',

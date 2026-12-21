@@ -3,6 +3,7 @@ import { dbStore } from '../db/prisma';
 import { formatPaiseToINR } from '@tendertrace/shared';
 import { blockchainSyncService } from '../services/blockchainSyncService';
 import { buildPublicVerificationMeta } from '../services/governanceHelpers';
+import { formatMilestoneList } from '../services/milestoneFormatter';
 
 export class PublicController {
   static async getPlatformOverview(_req: Request, res: Response, next: NextFunction) {
@@ -53,7 +54,14 @@ export class PublicController {
       const tenders = await dbStore.getTenders({ category, search, status });
       const departments = await dbStore.getDepartments();
 
-      const sanitized = tenders.map((t: any) => ({
+      const visibleTenders = tenders.filter(
+        (t: any) =>
+          t.status !== 'DRAFT' ||
+          t.isArchived ||
+          ['CANCELLED', 'REJECTED', 'SUSPENDED', 'ARCHIVED'].includes(t.verificationStatus)
+      );
+
+      const sanitized = visibleTenders.map((t: any) => ({
         id: t.id,
         tenderNumber: t.tenderNumber,
         title: t.title,
@@ -95,18 +103,12 @@ export class PublicController {
       const disbursed = BigInt(project.disbursedAmountPaise || 0n);
       const remaining = totalBudget > disbursed ? totalBudget - disbursed : 0n;
 
-      // Sanitize milestones (remove internal notes, keep public progress)
-      const publicMilestones = (project.milestones || []).map((m: any) => ({
-        id: m.id,
-        sequenceNumber: m.sequenceNumber,
-        title: m.title,
-        description: m.description,
-        allocatedAmountFormatted: formatPaiseToINR(m.allocatedAmountPaise),
-        status: m.status,
-        evidenceHash: m.evidenceHash,
-        blockchainTxHash: m.blockchainTxHash,
-        evidenceCount: m.evidence?.length || 0,
-      }));
+      // Sanitize milestones via shared formatter (public progress & payment refs only; omit private notes/docs)
+      const publicMilestones = formatMilestoneList(project.milestones || [], {
+        projectStartDate: project.startDate,
+        projectPayments: project.payments,
+        includePrivateDetails: false,
+      });
 
       // Sanitize settled payments only (do not expose internal bank details)
       const publicSettledPayments = (project.payments || [])
@@ -133,6 +135,14 @@ export class PublicController {
           department: project.department?.name,
           contractor: project.contractor?.companyName,
           status: project.status,
+          onChainProjectId:
+            project.onChainProjectId !== undefined && project.onChainProjectId !== null
+              ? project.onChainProjectId.toString()
+              : undefined,
+          budgetAllocated: Boolean(project.budgetAllocated),
+          budgetAllocationTxHash: project.budgetAllocationTxHash || null,
+          tenderNumber: project.tender?.tenderNumber || null,
+          tenderTitle: project.tender?.title || null,
           tenderStatus: project.tender?.status || null,
           tenderBlockchainTxHash: project.tender?.blockchainTxHash || null,
           tenderVerification: linkedTender,
@@ -141,8 +151,43 @@ export class PublicController {
           totalBudgetFormatted: formatPaiseToINR(totalBudget),
           disbursedAmountFormatted: formatPaiseToINR(disbursed),
           remainingBudgetFormatted: formatPaiseToINR(remaining),
+          milestonesCount: publicMilestones.length,
+          milestonesConfigured: publicMilestones.length > 0,
           milestones: publicMilestones,
           settledPayments: publicSettledPayments,
+        },
+      });
+    } catch (err) {
+      next(err);
+    }
+  }
+
+  static async getPublicProjectMilestones(req: Request, res: Response, next: NextFunction) {
+    try {
+      const { id } = req.params;
+      const project = await dbStore.getProjectById(id);
+      if (!project) {
+        return res.status(404).json({ success: false, error: 'Project not found.' });
+      }
+
+      const publicMilestones = formatMilestoneList(project.milestones || [], {
+        projectStartDate: project.startDate,
+        projectPayments: project.payments,
+        includePrivateDetails: false,
+      });
+
+      return res.json({
+        success: true,
+        data: {
+          projectId: project.id,
+          projectCode: project.projectCode,
+          title: project.title,
+          tenderNumber: project.tender?.tenderNumber || null,
+          contractor: project.contractor?.companyName || null,
+          totalBudgetFormatted: formatPaiseToINR(BigInt(project.totalBudgetPaise)),
+          milestonesCount: publicMilestones.length,
+          milestonesConfigured: publicMilestones.length > 0,
+          milestones: publicMilestones,
         },
       });
     } catch (err) {

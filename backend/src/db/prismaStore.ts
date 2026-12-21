@@ -58,8 +58,10 @@ export class PrismaPersistenceStore {
 
   // Users
   async findUserByEmail(email: string) {
-    return this.prisma.user.findUnique({ where: { email: email.toLowerCase() } })
-      ?? this.prisma.user.findFirst({ where: { email: { equals: email, mode: 'insensitive' } } });
+    const normalized = email.trim().toLowerCase();
+    const exact = await this.prisma.user.findUnique({ where: { email: normalized } });
+    if (exact) return exact;
+    return this.prisma.user.findFirst({ where: { email: { equals: email.trim(), mode: 'insensitive' } } });
   }
 
   async findUserById(id: string) {
@@ -140,12 +142,24 @@ export class PrismaPersistenceStore {
 
   async createTender(tenderData: any) {
     return this.prisma.$transaction(async (tx) => {
+      const chainId = tenderData.chainId !== undefined && tenderData.chainId !== null
+        ? Number(tenderData.chainId)
+        : null;
+      const contractAddress = tenderData.contractAddress
+        ? String(tenderData.contractAddress).toLowerCase()
+        : null;
       if (tenderData.onChainTenderId !== undefined && tenderData.onChainTenderId !== null) {
         const collision = await tx.tender.findFirst({
-          where: { onChainTenderId: BigInt(tenderData.onChainTenderId) },
+          where: {
+            onChainTenderId: BigInt(tenderData.onChainTenderId),
+            chainId,
+            contractAddress,
+          },
         });
         if (collision) {
-          throw new Error(`DUPLICATE_ON_CHAIN_ID: onChainTenderId ${tenderData.onChainTenderId} already exists.`);
+          throw new Error(
+            `DUPLICATE_ON_CHAIN_ID: onChainTenderId ${tenderData.onChainTenderId} already exists on chainId=${chainId}.`
+          );
         }
       }
       return tx.tender.create({
@@ -162,6 +176,16 @@ export class PrismaPersistenceStore {
           bidClosingDate: tenderData.bidClosingDate,
           onChainTenderId: tenderData.onChainTenderId ? BigInt(tenderData.onChainTenderId) : null,
           blockchainTxHash: tenderData.blockchainTxHash || null,
+          chainId,
+          contractAddress,
+          blockchainNetwork: tenderData.blockchainNetwork || null,
+          blockNumber: tenderData.blockNumber !== undefined && tenderData.blockNumber !== null
+            ? BigInt(tenderData.blockNumber)
+            : null,
+          eventLogIndex: tenderData.eventLogIndex !== undefined && tenderData.eventLogIndex !== null
+            ? Number(tenderData.eventLogIndex)
+            : null,
+          syncStatus: tenderData.syncStatus || (tenderData.blockchainTxHash ? 'SYNCED' : 'LOCAL_ONLY'),
           createdById: tenderData.createdById || null,
           verificationStatus: (tenderData.verificationStatus || 'PENDING_REVIEW') as PrismaTenderVerificationStatus,
           isSuspicious: Boolean(tenderData.isSuspicious),
@@ -169,6 +193,199 @@ export class PrismaPersistenceStore {
           isArchived: Boolean(tenderData.isArchived),
         },
       });
+    }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
+  }
+
+  async findTenderByChainIdentity(params: {
+    chainId?: number | null;
+    contractAddress?: string | null;
+    onChainTenderId?: bigint | number | string | null;
+    txHash?: string | null;
+  }) {
+    if (params.txHash) {
+      const byTx = await this.prisma.tender.findFirst({
+        where: { blockchainTxHash: { equals: params.txHash, mode: 'insensitive' } },
+        include: { department: true },
+      });
+      if (byTx) return byTx;
+    }
+    if (
+      params.chainId !== undefined &&
+      params.chainId !== null &&
+      params.contractAddress &&
+      params.onChainTenderId !== undefined &&
+      params.onChainTenderId !== null
+    ) {
+      return this.prisma.tender.findFirst({
+        where: {
+          chainId: Number(params.chainId),
+          contractAddress: params.contractAddress.toLowerCase(),
+          onChainTenderId: BigInt(params.onChainTenderId),
+        },
+        include: { department: true },
+      });
+    }
+    return null;
+  }
+
+  async upsertSyncedTender(data: {
+    onChainTenderId: bigint;
+    tenderNumber: string;
+    title: string;
+    description?: string;
+    category?: string;
+    location?: string;
+    estimatedBudgetPaise: bigint;
+    bidOpeningDate: Date;
+    bidClosingDate: Date;
+    blockchainTxHash: string;
+    chainId: number;
+    contractAddress: string;
+    blockchainNetwork: string;
+    blockNumber: bigint;
+    eventLogIndex: number;
+    gasUsed?: bigint;
+    departmentId?: string;
+    createdById?: string | null;
+    creatorWalletAddress?: string | null;
+    actorId?: string | null;
+    actorRole?: string | null;
+    auditIp?: string | null;
+  }) {
+    return this.prisma.$transaction(async (tx) => {
+      const normalizedAddr = data.contractAddress.toLowerCase();
+      const normalizedTxHash = data.blockchainTxHash;
+
+      let existing = await tx.tender.findFirst({
+        where: {
+          OR: [
+            { blockchainTxHash: { equals: normalizedTxHash, mode: 'insensitive' } },
+            {
+              chainId: data.chainId,
+              contractAddress: normalizedAddr,
+              onChainTenderId: data.onChainTenderId,
+            },
+          ],
+        },
+        include: { department: true },
+      });
+
+      if (existing) {
+        const updated = await tx.tender.update({
+          where: { id: existing.id },
+          data: {
+            onChainTenderId: data.onChainTenderId,
+            blockchainTxHash: existing.blockchainTxHash || normalizedTxHash,
+            chainId: data.chainId,
+            contractAddress: normalizedAddr,
+            blockchainNetwork: data.blockchainNetwork,
+            blockNumber: data.blockNumber,
+            eventLogIndex: data.eventLogIndex,
+            syncStatus: 'SYNCED',
+          },
+          include: { department: true },
+        });
+        return { tender: updated, created: false, alreadySynced: true };
+      }
+
+      // Resolve creator and department cleanly when synced from background indexer or officer retry
+      let resolvedCreatedById = data.createdById || null;
+      let resolvedDepartmentId = data.departmentId || null;
+
+      if ((!resolvedCreatedById || !resolvedDepartmentId) && data.creatorWalletAddress) {
+        const creatorUser = await tx.user.findFirst({
+          where: { walletAddress: { equals: data.creatorWalletAddress, mode: 'insensitive' } },
+        });
+        if (creatorUser) {
+          resolvedCreatedById = resolvedCreatedById || creatorUser.id;
+          resolvedDepartmentId = resolvedDepartmentId || creatorUser.departmentId;
+        }
+      }
+
+      if (!resolvedDepartmentId) {
+        const fallbackDept = await tx.department.findFirst({ orderBy: { createdAt: 'asc' } });
+        if (!fallbackDept) {
+          throw new Error('No government department configured in PostgreSQL.');
+        }
+        resolvedDepartmentId = fallbackDept.id;
+      }
+
+      let candidateNumber = data.tenderNumber;
+      const numberCollision = await tx.tender.findUnique({ where: { tenderNumber: candidateNumber } });
+      if (numberCollision) {
+        candidateNumber = `${data.tenderNumber}-C${data.chainId}-${data.onChainTenderId.toString()}`;
+      }
+
+      const created = await tx.tender.create({
+        data: {
+          tenderNumber: candidateNumber,
+          title: data.title,
+          description: data.description || `On-chain verified tender ${data.tenderNumber} registered on ${data.blockchainNetwork}.`,
+          departmentId: resolvedDepartmentId,
+          estimatedBudgetPaise: data.estimatedBudgetPaise,
+          category: data.category || 'Roads & Infrastructure',
+          location: data.location || 'Maharashtra',
+          status: 'DRAFT',
+          bidOpeningDate: data.bidOpeningDate,
+          bidClosingDate: data.bidClosingDate,
+          onChainTenderId: data.onChainTenderId,
+          blockchainTxHash: normalizedTxHash,
+          chainId: data.chainId,
+          contractAddress: normalizedAddr,
+          blockchainNetwork: data.blockchainNetwork,
+          blockNumber: data.blockNumber,
+          eventLogIndex: data.eventLogIndex,
+          syncStatus: 'SYNCED',
+          createdById: resolvedCreatedById,
+          verificationStatus: PrismaTenderVerificationStatus.PENDING_REVIEW,
+          isSuspicious: false,
+          isArchived: false,
+        },
+        include: { department: true },
+      });
+
+      const existingChainTx = await tx.blockchainTransaction.findFirst({
+        where: { txHash: { equals: normalizedTxHash, mode: 'insensitive' } },
+      });
+      if (!existingChainTx) {
+        await tx.blockchainTransaction.create({
+          data: {
+            txHash: normalizedTxHash,
+            contractName: 'TenderManagement',
+            contractAddress: normalizedAddr,
+            methodName: 'createTender',
+            blockNumber: data.blockNumber,
+            gasUsed: data.gasUsed ?? 0n,
+            status: 'CONFIRMED',
+            isSimulated: false,
+            entityType: 'Tender',
+            entityId: created.id,
+          },
+        });
+      }
+
+      await tx.auditLog.create({
+        data: {
+          userId: data.actorId || resolvedCreatedById || null,
+          userRole: (data.actorRole as Role) || null,
+          action: 'TENDER_SYNCED_FROM_CHAIN',
+          resourceType: 'Tender',
+          resourceId: created.id,
+          newValue: 'SYNCED',
+          blockchainTxHash: normalizedTxHash,
+          details: {
+            tenderNumber: created.tenderNumber,
+            onChainTenderId: data.onChainTenderId.toString(),
+            chainId: data.chainId,
+            blockNumber: data.blockNumber.toString(),
+            eventLogIndex: data.eventLogIndex,
+            creator: data.creatorWalletAddress || null,
+          },
+          ipAddress: data.auditIp || null,
+        },
+      });
+
+      return { tender: created, created: true, alreadySynced: false };
     }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
   }
 
@@ -214,9 +431,41 @@ export class PrismaPersistenceStore {
   }
 
   // Projects & Milestones
-  async getProjects() {
+  async getProjects(filters: { contractorId?: string; tenderId?: string } = {}) {
+    const where: Prisma.ProjectWhereInput = {};
+    if (filters.contractorId) where.contractorId = filters.contractorId;
+    if (filters.tenderId) where.tenderId = filters.tenderId;
+
     return this.prisma.project.findMany({
-      include: { department: true, contractor: true, milestones: true },
+      where,
+      include: {
+        department: true,
+        contractor: true,
+        tender: true,
+        payments: true,
+        milestones: {
+          orderBy: { sequenceNumber: 'asc' },
+          include: { evidence: true, approvals: true, payments: true },
+        },
+      },
+      orderBy: { createdAt: 'desc' },
+    });
+  }
+
+  async getProjectByTenderId(tenderId: string) {
+    return this.prisma.project.findUnique({
+      where: { tenderId },
+      include: {
+        department: true,
+        contractor: true,
+        tender: true,
+        milestones: {
+          orderBy: { sequenceNumber: 'asc' },
+          include: { evidence: true, approvals: true, payments: true },
+        },
+        payments: true,
+        complaints: true,
+      },
     });
   }
 
@@ -239,6 +488,12 @@ export class PrismaPersistenceStore {
 
   async createProject(projectData: any) {
     return this.prisma.$transaction(async (tx) => {
+      const chainId = projectData.chainId !== undefined && projectData.chainId !== null
+        ? Number(projectData.chainId)
+        : null;
+      const contractAddress = projectData.contractAddress
+        ? String(projectData.contractAddress).toLowerCase()
+        : null;
       let resolvedOnChainId: bigint | null = projectData.onChainProjectId !== undefined && projectData.onChainProjectId !== null
         ? BigInt(projectData.onChainProjectId)
         : null;
@@ -251,15 +506,21 @@ export class PrismaPersistenceStore {
         resolvedOnChainId = highest?.onChainProjectId ? highest.onChainProjectId + 1n : 1n;
       } else {
         const collision = await tx.project.findFirst({
-          where: { onChainProjectId: resolvedOnChainId },
+          where: {
+            onChainProjectId: resolvedOnChainId,
+            chainId,
+            contractAddress,
+          },
         });
         if (collision) {
-          throw new Error(`DUPLICATE_ON_CHAIN_ID: onChainProjectId ${resolvedOnChainId.toString()} already exists.`);
+          throw new Error(`DUPLICATE_ON_CHAIN_ID: onChainProjectId ${resolvedOnChainId.toString()} already exists for deployment scope.`);
         }
       }
       return tx.project.create({
         data: {
           ...projectData,
+          chainId,
+          contractAddress,
           onChainProjectId: resolvedOnChainId,
           budgetAllocated: Boolean(projectData.budgetAllocated),
         },
@@ -277,34 +538,100 @@ export class PrismaPersistenceStore {
 
   async createMilestone(milestoneData: any) {
     return this.prisma.$transaction(async (tx) => {
+      const seqConflict = await tx.milestone.findFirst({
+        where: {
+          projectId: milestoneData.projectId,
+          sequenceNumber: Number(milestoneData.sequenceNumber),
+        },
+      });
+      if (seqConflict) {
+        throw Object.assign(
+          new Error(
+            `DUPLICATE_MILESTONE_SEQUENCE: Milestone sequence #${milestoneData.sequenceNumber} already exists for project ${milestoneData.projectId}.`
+          ),
+          { statusCode: 409 }
+        );
+      }
+
+      const chainId = milestoneData.chainId !== undefined && milestoneData.chainId !== null
+        ? Number(milestoneData.chainId)
+        : null;
+      const contractAddress = milestoneData.contractAddress
+        ? String(milestoneData.contractAddress).toLowerCase()
+        : null;
+
       if (milestoneData.onChainMilestoneId !== undefined && milestoneData.onChainMilestoneId !== null) {
         const collision = await tx.milestone.findFirst({
-          where: { onChainMilestoneId: BigInt(milestoneData.onChainMilestoneId) },
+          where: {
+            onChainMilestoneId: BigInt(milestoneData.onChainMilestoneId),
+            chainId,
+            contractAddress,
+          },
         });
         if (collision) {
-          throw new Error(`DUPLICATE_ON_CHAIN_ID: onChainMilestoneId ${milestoneData.onChainMilestoneId} already exists.`);
+          throw new Error(`DUPLICATE_ON_CHAIN_ID: onChainMilestoneId ${milestoneData.onChainMilestoneId} already exists for deployment scope.`);
         }
       }
       return tx.milestone.create({
         data: {
           projectId: milestoneData.projectId,
-          sequenceNumber: milestoneData.sequenceNumber,
+          sequenceNumber: Number(milestoneData.sequenceNumber),
           title: milestoneData.title,
           description: milestoneData.description || '',
           estimatedDurationDays: milestoneData.estimatedDurationDays || 30,
           allocatedAmountPaise: BigInt(milestoneData.allocatedAmountPaise),
           status: (milestoneData.status || 'PENDING') as MilestoneStatus,
           onChainMilestoneId: milestoneData.onChainMilestoneId ? BigInt(milestoneData.onChainMilestoneId) : null,
+          chainId,
+          contractAddress,
           blockchainTxHash: milestoneData.blockchainTxHash || null,
         },
       });
     }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
   }
 
+  async getMilestonesByProjectId(projectId: string) {
+    return this.prisma.milestone.findMany({
+      where: { projectId },
+      orderBy: { sequenceNumber: 'asc' },
+      include: { evidence: true, approvals: true, payments: true },
+    });
+  }
+
+  async getMilestonesForContractor(contractorId: string) {
+    return this.prisma.milestone.findMany({
+      where: { project: { contractorId } },
+      orderBy: [{ projectId: 'asc' }, { sequenceNumber: 'asc' }],
+      include: {
+        project: { include: { tender: true, department: true, contractor: true, payments: true } },
+        evidence: true,
+        approvals: true,
+        payments: true,
+      },
+    });
+  }
+
+  async getAllMilestones() {
+    return this.prisma.milestone.findMany({
+      orderBy: [{ projectId: 'asc' }, { sequenceNumber: 'asc' }],
+      include: {
+        project: { include: { tender: true, department: true, contractor: true, payments: true } },
+        evidence: true,
+        approvals: true,
+        payments: true,
+      },
+    });
+  }
+
   async getMilestoneById(id: string) {
     return this.prisma.milestone.findUnique({
       where: { id },
-      include: { approvals: true },
+      include: {
+        project: { include: { tender: true, department: true, contractor: true, payments: true } },
+        approvals: true,
+        evidence: true,
+        payments: true,
+      },
     });
   }
 
@@ -352,27 +679,48 @@ export class PrismaPersistenceStore {
 
   async createPayment(paymentData: any) {
     return this.prisma.$transaction(async (tx) => {
+      const chainId =
+        paymentData.chainId !== undefined && paymentData.chainId !== null
+          ? Number(paymentData.chainId)
+          : null;
+      const contractAddress = paymentData.contractAddress
+        ? String(paymentData.contractAddress).toLowerCase()
+        : null;
+
       if (paymentData.onChainPaymentId !== undefined && paymentData.onChainPaymentId !== null) {
         const collision = await tx.payment.findFirst({
-          where: { onChainPaymentId: BigInt(paymentData.onChainPaymentId) },
+          where: {
+            onChainPaymentId: BigInt(paymentData.onChainPaymentId),
+            chainId,
+            contractAddress,
+          },
         });
         if (collision) {
-          throw new Error(`DUPLICATE_ON_CHAIN_ID: onChainPaymentId ${paymentData.onChainPaymentId} already exists.`);
+          throw new Error(
+            `DUPLICATE_ON_CHAIN_ID: onChainPaymentId ${paymentData.onChainPaymentId} already exists for deployment scope.`
+          );
         }
       }
       return tx.payment.create({
         data: {
           paymentReference: paymentData.paymentReference,
-          onChainPaymentId: paymentData.onChainPaymentId ? BigInt(paymentData.onChainPaymentId) : null,
+          onChainPaymentId:
+            paymentData.onChainPaymentId !== undefined && paymentData.onChainPaymentId !== null
+              ? BigInt(paymentData.onChainPaymentId)
+              : null,
+          chainId,
+          contractAddress,
           projectId: paymentData.projectId,
           milestoneId: paymentData.milestoneId,
           amountPaise: BigInt(paymentData.amountPaise),
-          status: PaymentStatus.REQUESTED,
+          status: (paymentData.status || PaymentStatus.REQUESTED) as PaymentStatus,
           requestedById: paymentData.requestedById,
-          approvalCount: 0,
+          approvalCount: Number(paymentData.approvalCount ?? 0),
+          externalBankReference: paymentData.externalBankReference || null,
           isSimulated: Boolean(paymentData.isSimulated),
           blockchainTxHash: paymentData.blockchainTxHash || null,
         },
+        include: { project: true, milestone: true, requestedBy: true, firstApprover: true, approvedBy: true },
       });
     }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
   }
@@ -640,7 +988,122 @@ export class PrismaPersistenceStore {
   }
 
   async getContractors() {
-    return this.prisma.contractor.findMany({ orderBy: { createdAt: 'asc' } });
+    return this.prisma.contractor.findMany({
+      where: {
+        NOT: {
+          OR: [
+            { contractorType: { equals: 'DEMO', mode: 'insensitive' } },
+            { registrationNumber: { equals: 'DEMO-TT-001', mode: 'insensitive' } },
+          ],
+        },
+      },
+      orderBy: { createdAt: 'asc' },
+    });
+  }
+
+  async getContractorById(id: string) {
+    return this.prisma.contractor.findUnique({
+      where: { id },
+      include: { user: { select: { id: true, email: true, role: true, walletAddress: true, walletVerified: true } } },
+    });
+  }
+
+  async findContractorByWallet(walletAddress: string) {
+    return this.prisma.contractor.findFirst({
+      where: { walletAddress: { equals: walletAddress, mode: 'insensitive' } },
+      include: { user: { select: { id: true, email: true, role: true, walletAddress: true, walletVerified: true } } },
+    });
+  }
+
+  async upsertRegisteredContractor(data: {
+    walletAddress: string;
+    companyName: string;
+    registrationNumber: string;
+    panNumber?: string | null;
+    gstin?: string | null;
+    isVerified?: boolean;
+    blockchainTxHash?: string | null;
+    contractAddress?: string | null;
+    blockNumber?: bigint;
+    gasUsed?: bigint;
+    isSimulated?: boolean;
+    actorId?: string | null;
+    actorRole?: string | null;
+    auditIp?: string | null;
+  }) {
+    return this.prisma.$transaction(async (tx) => {
+      const existing = await tx.contractor.findFirst({
+        where: { walletAddress: { equals: data.walletAddress, mode: 'insensitive' } },
+      });
+
+      let record: any;
+      let created = false;
+      if (existing) {
+        record = await tx.contractor.update({
+          where: { id: existing.id },
+          data: {
+            walletAddress: data.walletAddress,
+            companyName: data.companyName || existing.companyName,
+            registrationNumber: data.registrationNumber || existing.registrationNumber,
+            isVerified: data.isVerified ?? true,
+          },
+        });
+      } else {
+        created = true;
+        record = await tx.contractor.create({
+          data: {
+            companyName: data.companyName,
+            registrationNumber: data.registrationNumber,
+            panNumber: data.panNumber,
+            gstin: data.gstin,
+            walletAddress: data.walletAddress,
+            isVerified: data.isVerified ?? true,
+          },
+        });
+      }
+
+      if (data.blockchainTxHash) {
+        const existingTx = await tx.blockchainTransaction.findFirst({
+          where: { txHash: { equals: data.blockchainTxHash, mode: 'insensitive' } },
+        });
+        if (!existingTx) {
+          await tx.blockchainTransaction.create({
+            data: {
+              txHash: data.blockchainTxHash,
+              contractName: 'BiddingSystem',
+              contractAddress: (data.contractAddress || '').toLowerCase(),
+              methodName: 'registerContractor',
+              blockNumber: data.blockNumber ?? 0n,
+              gasUsed: data.gasUsed ?? 0n,
+              status: data.isSimulated ? 'PENDING' : 'CONFIRMED',
+              isSimulated: Boolean(data.isSimulated),
+              entityType: 'Contractor',
+              entityId: record.id,
+            },
+          });
+        }
+      }
+
+      await tx.auditLog.create({
+        data: {
+          userId: data.actorId || null,
+          userRole: (data.actorRole as Role) || null,
+          action: 'CONTRACTOR_REGISTERED',
+          resourceType: 'Contractor',
+          resourceId: record.id,
+          newValue: 'VERIFIED',
+          blockchainTxHash: data.blockchainTxHash || null,
+          details: {
+            companyName: record.companyName,
+            registrationNumber: record.registrationNumber,
+            walletAddress: record.walletAddress,
+          },
+          ipAddress: data.auditIp || null,
+        },
+      });
+
+      return { contractor: record, created };
+    });
   }
 
   async findBlockchainTx(txHash: string) {
@@ -1339,5 +1802,52 @@ export class PrismaPersistenceStore {
         break;
     }
     return record ? sanitizeRecordForOutput(record) : null;
+  }
+
+  async getIndexerCheckpoint(chainId: number, contractAddress: string, contractName: string) {
+    return this.prisma.blockchainIndexerCheckpoint.findUnique({
+      where: {
+        chainId_contractAddress_contractName: {
+          chainId,
+          contractAddress: contractAddress.toLowerCase(),
+          contractName,
+        },
+      },
+    });
+  }
+
+  async saveIndexerCheckpoint(data: {
+    chainId: number;
+    network: string;
+    contractName: string;
+    contractAddress: string;
+    lastProcessedBlock: bigint;
+    lastError?: string | null;
+  }) {
+    const normalizedAddr = data.contractAddress.toLowerCase();
+    return this.prisma.blockchainIndexerCheckpoint.upsert({
+      where: {
+        chainId_contractAddress_contractName: {
+          chainId: data.chainId,
+          contractAddress: normalizedAddr,
+          contractName: data.contractName,
+        },
+      },
+      create: {
+        chainId: data.chainId,
+        network: data.network,
+        contractName: data.contractName,
+        contractAddress: normalizedAddr,
+        lastProcessedBlock: data.lastProcessedBlock,
+        lastSyncedAt: new Date(),
+        lastError: data.lastError ?? null,
+      },
+      update: {
+        network: data.network,
+        lastProcessedBlock: data.lastProcessedBlock,
+        lastSyncedAt: new Date(),
+        lastError: data.lastError ?? null,
+      },
+    });
   }
 }

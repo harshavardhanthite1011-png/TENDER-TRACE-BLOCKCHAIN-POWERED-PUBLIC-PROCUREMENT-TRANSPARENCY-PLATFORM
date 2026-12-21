@@ -1,6 +1,7 @@
 import * as dotenv from 'dotenv';
 import * as fs from 'fs';
 import * as path from 'path';
+import { DESIGNATED_SUPER_ADMIN_EMAIL } from '@tendertrace/shared';
 
 const candidateEnvPaths = [
   path.resolve(__dirname, '../../../.env'), // <workspaceRoot>/.env (from src/config or dist/config)
@@ -108,5 +109,8 @@ export const config = {
   uploads: {
     dir: path.resolve(process.env.UPLOAD_DIR || './uploads'),
     maxFileSizeMb: parseInt(process.env.MAX_FILE_SIZE_MB || '10', 10),
-  }
+  },
+  superAdmin: {
+    designatedEmail: DESIGNATED_SUPER_ADMIN_EMAIL,
+  },
 };

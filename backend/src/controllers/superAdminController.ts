@@ -3,6 +3,7 @@ import { dbStore } from '../db/prisma';
 import { formatPaiseToINR, SEPOLIA_CHAIN_ID, SEPOLIA_NETWORK_NAME } from '@tendertrace/shared';
 import { getDeployedContractAddress } from '../config/blockchain';
 import { blockchainSyncService } from '../services/blockchainSyncService';
+import { tenderBlockchainIndexer } from '../services/blockchainIndexer';
 import { buildPublicVerificationMeta, isOversightEntity, OVERSIGHT_ENTITIES } from '../services/governanceHelpers';
 import { buildOversightCsv } from '../services/governanceStoreLogic';
 
@@ -442,6 +443,62 @@ export class SuperAdminController {
       return res.json({
         success: true,
         ...result,
+      });
+    } catch (err) {
+      next(err);
+    }
+  }
+
+  static async syncTenders(req: Request, res: Response, next: NextFunction) {
+    try {
+      const txHash = typeof req.body?.txHash === 'string' ? req.body.txHash.trim() : '';
+      if (txHash) {
+        const synced = await blockchainSyncService.synchronizeTenderFromReceipt({
+          txHash,
+          actorId: req.user!.id,
+          actorRole: req.user!.role,
+          auditIp: req.ip,
+        });
+        if (!synced.isValid || !synced.tender) {
+          return res.status(synced.status === 'PENDING' ? 202 : 400).json({
+            success: false,
+            syncStatus: synced.status || 'FAILED',
+            error: synced.error || 'Unable to verify or synchronize transaction.',
+          });
+        }
+        return res.json({
+          success: true,
+          message: synced.alreadySynced
+            ? 'Tender was already synchronized in PostgreSQL.'
+            : 'Verified on-chain transaction and synchronized tender into PostgreSQL.',
+          data: {
+            alreadySynced: Boolean(synced.alreadySynced),
+            tender: synced.tender,
+          },
+        });
+      }
+
+      const summary = await tenderBlockchainIndexer.syncOnce();
+      const status = await tenderBlockchainIndexer.getStatus();
+      return res.json({
+        success: true,
+        message: `Blockchain reconciliation finished (new synced: ${summary.reconciledCount + summary.eventsProcessed}, already synced: ${summary.alreadySyncedCount}).`,
+        data: {
+          summary,
+          status,
+        },
+      });
+    } catch (err) {
+      next(err);
+    }
+  }
+
+  static async getIndexerStatus(_req: Request, res: Response, next: NextFunction) {
+    try {
+      const status = await tenderBlockchainIndexer.getStatus();
+      return res.json({
+        success: true,
+        data: status,
       });
     } catch (err) {
       next(err);

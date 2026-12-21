@@ -1,7 +1,7 @@
 import { Request, Response, NextFunction } from 'express';
 import rateLimit from 'express-rate-limit';
 import bcrypt from 'bcryptjs';
-import { UserRole } from '@tendertrace/shared';
+import { UserRole, isDesignatedSuperAdminUser } from '@tendertrace/shared';
 import { config } from '../config/env';
 import { dbStore } from '../db/prisma';
 
@@ -32,7 +32,7 @@ export function requireRoles(...allowedRoles: (UserRole | string)[]) {
 }
 
 /**
- * Dedicated Super Admin guard — strictly isolated from GOVERNMENT_ADMIN and all operational roles.
+ * Dedicated Super Admin guard — strictly isolated to the single designated SUPER_ADMIN account.
  */
 export function requireSuperAdmin(req: Request, res: Response, next: NextFunction) {
   if (!req.user) {
@@ -41,14 +41,32 @@ export function requireSuperAdmin(req: Request, res: Response, next: NextFunctio
       error: 'Authentication required to access Super Admin governance portal.',
     });
   }
-  if (req.user.role !== UserRole.SUPER_ADMIN) {
+  if (!isDesignatedSuperAdminUser(req.user)) {
     return res.status(403).json({
       success: false,
-      error: `Access Denied. SUPER_ADMIN authorization required; role '${req.user.role}' is not permitted.`,
+      error: `Access Denied. Only the single designated SUPER_ADMIN account is authorized; role '${req.user.role}' is not permitted.`,
     });
   }
   next();
 }
+
+/**
+ * Rate limiter protecting authentication endpoints against brute-force login attempts.
+ */
+export const loginRateLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 15,
+  keyGenerator: (req) => {
+    const email = typeof req.body?.email === 'string' ? req.body.email.trim().toLowerCase() : 'unknown';
+    return `${req.ip || 'ip'}:${email}`;
+  },
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: {
+    success: false,
+    error: 'Too many login attempts for this account. Please wait 15 minutes before retrying.',
+  },
+});
 
 /**
  * Dedicated rate limiter for Super Admin governance & export endpoints.
@@ -69,10 +87,10 @@ export const superAdminRateLimiter = rateLimit({
  * Verifies `confirmPassword` against the authenticated Super Admin's stored bcrypt hash.
  */
 export async function requireCriticalReauth(req: Request, res: Response, next: NextFunction) {
-  if (!req.user || req.user.role !== UserRole.SUPER_ADMIN) {
+  if (!isDesignatedSuperAdminUser(req.user)) {
     return res.status(403).json({
       success: false,
-      error: 'SUPER_ADMIN authorization required for critical administrative actions.',
+      error: 'Designated SUPER_ADMIN authorization required for critical administrative actions.',
     });
   }
 
@@ -84,11 +102,11 @@ export async function requireCriticalReauth(req: Request, res: Response, next: N
     });
   }
 
-  const adminUser = await dbStore.findUserById(req.user.id);
-  if (!adminUser || !adminUser.isActive) {
+  const adminUser = await dbStore.findUserById(req.user!.id);
+  if (!adminUser || !adminUser.isActive || !isDesignatedSuperAdminUser(adminUser)) {
     return res.status(401).json({
       success: false,
-      error: 'Administrator account is inactive or unavailable.',
+      error: 'Designated Super Admin account is inactive or unauthorized.',
     });
   }
 

@@ -6,6 +6,46 @@ import { UserRole } from '@tendertrace/shared';
 
 const router = Router();
 
+// List milestones assigned to authenticated contractor
+router.get(
+  '/my',
+  authenticateJWT,
+  requireRoles(UserRole.CONTRACTOR),
+  MilestoneController.getMyMilestones
+);
+
+// List milestones (role-scoped: contractor sees own contracts; authorized govt roles see all)
+router.get(
+  '/',
+  authenticateJWT,
+  requireRoles(
+    UserRole.SUPER_ADMIN,
+    UserRole.GOVERNMENT_ADMIN,
+    UserRole.DEPARTMENT_OFFICER,
+    UserRole.CONTRACTOR,
+    UserRole.ENGINEER,
+    UserRole.FINANCE_OFFICER,
+    UserRole.AUDITOR
+  ),
+  MilestoneController.listMilestones
+);
+
+// Single milestone detail (role-scoped)
+router.get(
+  '/:id',
+  authenticateJWT,
+  requireRoles(
+    UserRole.SUPER_ADMIN,
+    UserRole.GOVERNMENT_ADMIN,
+    UserRole.DEPARTMENT_OFFICER,
+    UserRole.CONTRACTOR,
+    UserRole.ENGINEER,
+    UserRole.FINANCE_OFFICER,
+    UserRole.AUDITOR
+  ),
+  MilestoneController.getMilestoneById
+);
+
 // Contractor submits work evidence
 router.post(
   '/:id/evidence',

@@ -93,6 +93,7 @@ export const SuperAdminPortalPage: React.FC = () => {
   const [tenderSearch, setTenderSearch] = useState('');
   const [tenderFilter, setTenderFilter] = useState('ALL');
   const [tendersLoading, setTendersLoading] = useState(false);
+  const [syncingChain, setSyncingChain] = useState(false);
 
   // Selected tender detail state
   const [selectedTender, setSelectedTender] = useState<any>(null);
@@ -178,6 +179,19 @@ export const SuperAdminPortalPage: React.FC = () => {
       setTendersLoading(false);
     }
   }, [tenderSearch, tenderFilter, tenderPage]);
+
+  const handleSyncFromBlockchain = async () => {
+    setSyncingChain(true);
+    try {
+      const res = await api.post('/super-admin/tenders/sync', {});
+      notify('success', res.data?.message || 'Synchronized confirmed on-chain tenders.');
+      await Promise.all([fetchTenders(), fetchOverview()]);
+    } catch (err: any) {
+      notify('error', err.response?.data?.error || 'Failed to synchronize on-chain tenders.');
+    } finally {
+      setSyncingChain(false);
+    }
+  };
 
   const fetchTenderDetail = useCallback(async (id: string) => {
     setDetailLoading(true);
@@ -633,6 +647,14 @@ export const SuperAdminPortalPage: React.FC = () => {
                   />
                 </div>
                 <button
+                  onClick={handleSyncFromBlockchain}
+                  disabled={syncingChain}
+                  className="px-3.5 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 disabled:opacity-50 text-white text-xs font-semibold inline-flex items-center space-x-1.5"
+                >
+                  <RefreshCw className={`w-3.5 h-3.5 ${syncingChain ? 'animate-spin' : ''}`} />
+                  <span>{syncingChain ? 'Syncing Sepolia...' : 'Sync On-Chain'}</span>
+                </button>
+                <button
                   onClick={fetchTenders}
                   className="px-3.5 py-2 rounded-xl bg-slate-900 text-white text-xs font-semibold inline-flex items-center space-x-1.5"
                 >
@@ -692,7 +714,7 @@ export const SuperAdminPortalPage: React.FC = () => {
                         <th className="py-3 px-3">Estimated Budget</th>
                         <th className="py-3 px-3">Created Date</th>
                         <th className="py-3 px-3">Verification</th>
-                        <th className="py-3 px-3">Blockchain Tx</th>
+                        <th className="py-3 px-3">Chain & Sync</th>
                         <th className="py-3 px-3 text-right">Actions</th>
                       </tr>
                     </thead>
@@ -739,9 +761,34 @@ export const SuperAdminPortalPage: React.FC = () => {
                           </td>
                           <td className="py-3 px-3">
                             <StatusBadge status={t.verificationStatus} />
+                            <div className="mt-1 text-[10px] text-slate-500 font-medium">
+                              Status: {t.status}
+                            </div>
                           </td>
-                          <td className="py-3 px-3">
+                          <td className="py-3 px-3 space-y-1">
+                            <div className="flex items-center space-x-1.5">
+                              <span
+                                className={`px-1.5 py-0.5 rounded text-[10px] font-bold ${
+                                  t.syncStatus === 'SYNCED'
+                                    ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                                    : 'bg-slate-100 text-slate-600 border border-slate-200'
+                                }`}
+                              >
+                                {t.syncStatus || 'LOCAL_ONLY'}
+                              </span>
+                              {t.onChainTenderId && (
+                                <span className="font-mono text-[10px] text-slate-700 font-semibold">
+                                  #{t.onChainTenderId}
+                                </span>
+                              )}
+                            </div>
                             <BlockchainTxBadge txHash={t.blockchainTxHash} />
+                            {t.blockchainNetwork && (
+                              <div className="text-[10px] text-slate-400 font-mono">
+                                {t.blockchainNetwork} ({t.chainId || '11155111'})
+                                {t.contractAddress ? ` • ${t.contractAddress.slice(0, 8)}...` : ''}
+                              </div>
+                            )}
                           </td>
                           <td className="py-3 px-3 text-right space-x-1 whitespace-nowrap">
                             <button

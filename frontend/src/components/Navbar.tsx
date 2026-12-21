@@ -125,7 +125,12 @@ export const Navbar: React.FC = () => {
                     Switch Active Persona (Instant Demo)
                   </div>
                   {Object.entries(DEMO_USERS).map(([roleKey, data]) => {
-                    const targetRoute = roleKey === 'FINANCE_OFFICER_2' ? '/dashboard/finance' : undefined;
+                    const targetRoute =
+                      roleKey === 'FINANCE_OFFICER_2'
+                        ? '/dashboard/finance'
+                        : roleKey === 'CONTRACTOR_2'
+                        ? '/dashboard/contractor'
+                        : undefined;
                     return (
                     <button
                       key={roleKey}

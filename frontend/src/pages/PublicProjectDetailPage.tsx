@@ -3,29 +3,43 @@ import { useParams, Link } from 'react-router-dom';
 import { api } from '../api/client';
 import { StatusBadge } from '../components/StatusBadge';
 import { BlockchainTxBadge } from '../components/BlockchainTxBadge';
+import { MilestoneTimeline } from '../components/MilestoneTimeline';
 import {
   AlertCircle,
   ArrowLeft,
+  Calendar,
   Loader2,
+  RefreshCw,
 } from 'lucide-react';
 
 export const PublicProjectDetailPage: React.FC = () => {
   const { id } = useParams<{ id: string }>();
   const [project, setProject] = useState<any>(null);
   const [loading, setLoading] = useState(true);
+  const [fetchError, setFetchError] = useState<string | null>(null);
+
+  const loadProject = () => {
+    if (!id) return;
+    setLoading(true);
+    setFetchError(null);
+    api
+      .get(`/public/projects/${id}`)
+      .then((res) => {
+        if (res.data.success) {
+          setProject(res.data.data);
+        } else {
+          setFetchError('Unable to load public project dossier.');
+        }
+      })
+      .catch((err) => {
+        setFetchError(err.response?.data?.error || 'Failed to fetch project details from public API.');
+        console.error('Failed to load project details:', err);
+      })
+      .finally(() => setLoading(false));
+  };
 
   useEffect(() => {
-    if (id) {
-      api
-        .get(`/public/projects/${id}`)
-        .then((res) => {
-          if (res.data.success) {
-            setProject(res.data.data);
-          }
-        })
-        .catch((err) => console.error('Failed to load project details:', err))
-        .finally(() => setLoading(false));
-    }
+    loadProject();
   }, [id]);
 
   if (loading) {
@@ -41,10 +55,24 @@ export const PublicProjectDetailPage: React.FC = () => {
     return (
       <div className="min-h-screen bg-slate-50 flex flex-col items-center justify-center p-4 space-y-4">
         <AlertCircle className="w-10 h-10 text-rose-500" />
-        <h2 className="text-lg font-bold text-slate-800">Project Not Found</h2>
-        <Link to="/transparency" className="text-xs text-brand-700 font-semibold hover:underline">
-          Return to Public Transparency Portal
-        </Link>
+        <h2 className="text-lg font-bold text-slate-800">
+          {fetchError ? 'Unable to Load Project Dossier' : 'Project Not Found'}
+        </h2>
+        {fetchError && <p className="text-xs text-rose-700 max-w-md text-center">{fetchError}</p>}
+        <div className="flex items-center space-x-3">
+          {fetchError && (
+            <button
+              onClick={loadProject}
+              className="px-4 py-2 rounded-xl text-xs font-semibold bg-slate-900 text-white inline-flex items-center space-x-1.5"
+            >
+              <RefreshCw className="w-3.5 h-3.5" />
+              <span>Retry</span>
+            </button>
+          )}
+          <Link to="/transparency" className="text-xs text-brand-700 font-semibold hover:underline">
+            Return to Public Transparency Portal
+          </Link>
+        </div>
       </div>
     );
   }
@@ -111,7 +139,11 @@ export const PublicProjectDetailPage: React.FC = () => {
           </div>
 
           {/* Project Metadata Stats */}
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-4 text-xs">
+          <div className="grid grid-cols-2 md:grid-cols-5 gap-4 text-xs">
+            <div className="p-3 bg-slate-50 rounded-xl border border-slate-100">
+              <div className="text-slate-400 font-medium">Tender Reference</div>
+              <div className="font-mono font-bold text-slate-800 mt-1">{project.tenderNumber || '—'}</div>
+            </div>
             <div className="p-3 bg-slate-50 rounded-xl border border-slate-100">
               <div className="text-slate-400 font-medium">Department</div>
               <div className="font-bold text-slate-800 mt-1">{project.department}</div>
@@ -143,45 +175,69 @@ export const PublicProjectDetailPage: React.FC = () => {
               </p>
             </div>
             <span className="text-xs font-semibold text-brand-800 bg-brand-50 px-2.5 py-1 rounded-md">
-              4 Milestones Sanctioned
+              {(project.milestones || []).length} Configured Milestone(s)
             </span>
           </div>
 
           <div className="space-y-4">
-            {project.milestones.map((m: any) => (
-              <div
-                key={m.id}
-                className="p-5 rounded-2xl border border-slate-200 bg-slate-50/50 flex flex-col md:flex-row justify-between items-start md:items-center gap-4 hover:border-slate-300 transition-colors"
-              >
-                <div className="space-y-1 max-w-xl">
-                  <div className="flex items-center space-x-2">
-                    <span className="text-xs font-bold text-slate-500 uppercase">
-                      Stage {m.sequenceNumber}
-                    </span>
-                    <StatusBadge status={m.status} />
-                  </div>
-                  <h3 className="text-sm font-bold text-slate-900">{m.title}</h3>
-                  <p className="text-xs text-slate-600 leading-relaxed">{m.description}</p>
-                  {m.evidenceHash && (
-                    <div className="text-[10px] text-slate-500 font-mono pt-1">
-                      SHA-256 Proof: <span className="text-slate-700">{m.evidenceHash}</span>
-                    </div>
-                  )}
-                </div>
-
-                <div className="text-right space-y-2 self-end md:self-auto">
-                  <div>
-                    <div className="text-[11px] text-slate-400 font-medium">Stage Allocation</div>
-                    <div className="text-base font-extrabold text-slate-900">
-                      {m.allocatedAmountFormatted}
-                    </div>
-                  </div>
-                  <div>
-                    <BlockchainTxBadge txHash={m.blockchainTxHash} />
-                  </div>
-                </div>
+            {(project.milestones || []).length === 0 ? (
+              <div className="p-5 rounded-2xl bg-amber-50 border border-amber-200 text-xs text-amber-900">
+                No milestone schedule has been configured yet for this contract.
               </div>
-            ))}
+            ) : (
+              project.milestones.map((m: any) => (
+                <div
+                  key={m.id}
+                  className="p-5 rounded-2xl border border-slate-200 bg-slate-50/50 space-y-4 hover:border-slate-300 transition-colors"
+                >
+                  <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
+                    <div className="space-y-1 max-w-xl">
+                      <div className="flex items-center space-x-2">
+                        <span className="text-xs font-bold text-slate-500 uppercase">
+                          Stage {m.sequenceNumber}
+                        </span>
+                        <StatusBadge status={m.status} />
+                      </div>
+                      <h3 className="text-sm font-bold text-slate-900">{m.title}</h3>
+                      <p className="text-xs text-slate-600 leading-relaxed">{m.description}</p>
+                      <div className="flex flex-wrap items-center gap-3 text-[11px] text-slate-500 pt-1">
+                        {m.plannedDeadline && (
+                          <span className="inline-flex items-center space-x-1">
+                            <Calendar className="w-3.5 h-3.5 text-slate-400" />
+                            <span>Target Deadline: {new Date(m.plannedDeadline).toLocaleDateString('en-IN')}</span>
+                          </span>
+                        )}
+                        {m.evidenceHash && (
+                          <span className="text-[10px] font-mono">
+                            SHA-256 Proof: <span className="text-slate-700">{m.evidenceHash}</span>
+                          </span>
+                        )}
+                      </div>
+                    </div>
+
+                    <div className="text-right space-y-2 self-end md:self-auto">
+                      <div>
+                        <div className="text-[11px] text-slate-400 font-medium">Stage Allocation</div>
+                        <div className="text-base font-extrabold text-slate-900">
+                          {m.allocatedAmountFormatted}
+                        </div>
+                      </div>
+                      <div className="space-y-1">
+                        <BlockchainTxBadge txHash={m.blockchainTxHash} />
+                        {m.payment && (
+                          <div className="flex items-center justify-end space-x-1.5 text-[10px]">
+                            <StatusBadge status={m.payment.status} />
+                            {m.payment.blockchainTxHash && <BlockchainTxBadge txHash={m.payment.blockchainTxHash} />}
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+
+                  <MilestoneTimeline compact status={m.status} paymentStatus={m.payment?.status} />
+                </div>
+              ))
+            )}
           </div>
         </div>
 

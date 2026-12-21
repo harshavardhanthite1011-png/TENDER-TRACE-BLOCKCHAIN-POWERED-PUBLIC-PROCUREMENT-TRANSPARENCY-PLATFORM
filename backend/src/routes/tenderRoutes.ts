@@ -10,7 +10,16 @@ const router = Router();
 // Publicly viewable tender listings & registered contractors lookup
 router.get('/', optionalAuth, TenderController.listTenders);
 router.get('/contractors', authenticateJWT, BidController.listContractors);
+router.get('/contractors/eligibility/:wallet', authenticateJWT, BidController.checkContractorEligibility);
+router.post(
+  '/contractors',
+  authenticateJWT,
+  blockSimulationInProduction,
+  requireRoles(UserRole.GOVERNMENT_ADMIN),
+  BidController.registerContractor
+);
 router.get('/:id', optionalAuth, TenderController.getTenderById);
+router.get('/:id/milestones', optionalAuth, TenderController.getTenderMilestones);
 
 // Government Officer actions
 router.post(
@@ -23,12 +32,26 @@ router.post(
 );
 
 router.post(
+  '/sync',
+  authenticateJWT,
+  blockSimulationInProduction,
+  requireRoles(UserRole.DEPARTMENT_OFFICER),
+  TenderController.syncTender
+);
+
+router.post(
   '/:id/publish',
   authenticateJWT,
   blockSimulationInProduction,
   requireVerifiedWallet,
   requireRoles(UserRole.DEPARTMENT_OFFICER),
   TenderController.publishTender
+);
+
+router.get(
+  '/:id/closure-status',
+  authenticateJWT,
+  TenderController.getClosureStatus
 );
 
 router.post(

@@ -40,4 +40,22 @@ router.post(
 
 router.get('/projects/:id/summary', authenticateJWT, PaymentController.getProjectFinancialSummary);
 
+router.get(
+  '/milestones/:milestoneId/on-chain-status',
+  authenticateJWT,
+  PaymentController.getMilestonePaymentStatus
+);
+
+router.post(
+  '/milestones/:milestoneId/reconcile',
+  authenticateJWT,
+  requireRoles(
+    UserRole.CONTRACTOR,
+    UserRole.DEPARTMENT_OFFICER,
+    UserRole.FINANCE_OFFICER,
+    UserRole.GOVERNMENT_ADMIN
+  ),
+  PaymentController.reconcileMilestonePayment
+);
+
 export default router;

@@ -12,6 +12,8 @@
     "db:migrate": "prisma migrate dev --name init",
     "db:migrate:deploy": "prisma migrate deploy",
     "db:seed": "ts-node prisma/seed.ts",
+    "superadmin:hash": "ts-node scripts/hashSuperAdminPassword.ts",
+    "superadmin:setup": "ts-node scripts/setupSuperAdmin.ts",
     "superadmin:bootstrap": "ts-node scripts/bootstrapSuperAdmin.ts",
     "db:studio": "prisma studio",
     "test": "jest --runInBand --detectOpenHandles",

@@ -1,6 +1,14 @@
 import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
 import { ethers } from 'ethers';
 import deploymentArtifacts from '../config/contractsDeployment.json';
+import {
+  SEPOLIA_CHAIN_ID_DEC,
+  SEPOLIA_CHAIN_ID_HEX,
+  normalizeChainId,
+  resolveNetworkDeployment,
+  validateResolvedContractMeta,
+  assertContractCallDestination,
+} from './contractValidation';
 
 export interface Web3ContextType {
   account: string | null;
@@ -16,48 +24,15 @@ export interface Web3ContextType {
   signMessage: (message: string) => Promise<string>;
   getContract: (name: string, withSigner?: boolean) => Promise<ethers.Contract | null>;
   checkContractDeployed: (name: string) => Promise<{ deployed: boolean; address: string | null; error?: string }>;
+  assertTransactionDestination: (
+    contract: ethers.Contract,
+    expectedName: string,
+    methodName?: string,
+    args?: any[]
+  ) => Promise<string>;
 }
 
 const Web3Context = createContext<Web3ContextType | undefined>(undefined);
-
-// Ethereum Sepolia Testnet is the sole supported application network (Option B)
-const SEPOLIA_CHAIN_ID_DEC = '11155111';
-const SEPOLIA_CHAIN_ID_HEX = '0xaa36a7';
-const HARDHAT_LOCAL_ADDRESSES = new Set([
-  '0x5fbdb2315678afecb367f032d93f642f64180aa3',
-  '0xe7f1725e7734ce288f8367e1bb143e90bb3f0512',
-  '0x9fe46736679d2d9a65f0992f2272de9f3c7fa6e0',
-  '0xcf7ed3acca5a467e9e704c703e8d87f634fb0fc9',
-]);
-
-function normalizeChainId(cid: string | null): string | null {
-  if (!cid) return null;
-  if (cid.startsWith('0x')) {
-    return parseInt(cid, 16).toString();
-  }
-  return cid;
-}
-
-function resolveNetworkDeployment(artifacts: any, currentChainId: string): any {
-  if (!artifacts || currentChainId !== SEPOLIA_CHAIN_ID_DEC) {
-    return null;
-  }
-  if (artifacts.networks && artifacts.networks[SEPOLIA_CHAIN_ID_DEC]) {
-    const net = artifacts.networks[SEPOLIA_CHAIN_ID_DEC];
-    if (String(net?.chainId) === SEPOLIA_CHAIN_ID_DEC && net?.contracts && Object.keys(net.contracts).length > 0) {
-      return net;
-    }
-  }
-  if (
-    String(artifacts.chainId) === SEPOLIA_CHAIN_ID_DEC &&
-    artifacts.deployed !== false &&
-    artifacts.contracts &&
-    Object.keys(artifacts.contracts).length > 0
-  ) {
-    return artifacts;
-  }
-  return null;
-}
 
 export const Web3Provider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [account, setAccount] = useState<string | null>(null);
@@ -228,31 +203,26 @@ export const Web3Provider: React.FC<{ children: React.ReactNode }> = ({ children
         };
       }
 
-      const contractMeta = networkDeployment.contracts[name];
-      if (
-        !contractMeta ||
-        !contractMeta.address ||
-        !ethers.isAddress(contractMeta.address) ||
-        HARDHAT_LOCAL_ADDRESSES.has(contractMeta.address.toLowerCase())
-      ) {
+      const validation = validateResolvedContractMeta(deploymentArtifacts, networkDeployment, name);
+      if (!validation.valid) {
         return {
           deployed: false,
           address: null,
-          error: `Verified Sepolia deployment address missing or invalid for '${name}'.`,
+          error: validation.error,
         };
       }
 
-      const code = await provider.getCode(contractMeta.address);
+      const code = await provider.getCode(validation.address);
       const isDeployed = !!code && code !== '0x' && code !== '0x0';
       if (!isDeployed) {
         return {
           deployed: false,
-          address: contractMeta.address,
-          error: `No contract bytecode found at ${contractMeta.address} on Ethereum Sepolia (${SEPOLIA_CHAIN_ID_DEC}).`,
+          address: validation.address,
+          error: `No contract bytecode found at ${validation.address} on Ethereum Sepolia (${SEPOLIA_CHAIN_ID_DEC}).`,
         };
       }
 
-      return { deployed: true, address: contractMeta.address };
+      return { deployed: true, address: validation.address };
     } catch (err: any) {
       return { deployed: false, address: null, error: err.message };
     }
@@ -281,30 +251,34 @@ export const Web3Provider: React.FC<{ children: React.ReactNode }> = ({ children
       throw new Error(`Contract '${name}' is not deployed on Ethereum Sepolia (Chain ID ${SEPOLIA_CHAIN_ID_DEC}).`);
     }
 
-    const contractMeta = networkDeployment.contracts[name];
-    if (
-      !contractMeta ||
-      !contractMeta.address ||
-      !ethers.isAddress(contractMeta.address) ||
-      HARDHAT_LOCAL_ADDRESSES.has(contractMeta.address.toLowerCase())
-    ) {
-      throw new Error(`Verified Sepolia address not found for '${name}' in deployment artifacts.`);
+    const validation = validateResolvedContractMeta(deploymentArtifacts, networkDeployment, name);
+    if (!validation.valid) {
+      throw new Error(validation.error);
     }
 
     // Verify contract has deployed bytecode at this address on Sepolia
-    const code = await provider.getCode(contractMeta.address);
+    const code = await provider.getCode(validation.address);
     if (!code || code === '0x' || code === '0x0') {
       throw new Error(
-        `No contract bytecode found at address ${contractMeta.address} on Ethereum Sepolia (${SEPOLIA_CHAIN_ID_DEC}).`
+        `No contract bytecode found at address ${validation.address} on Ethereum Sepolia (${SEPOLIA_CHAIN_ID_DEC}).`
       );
     }
 
     if (withSigner) {
       const signer = await provider.getSigner();
-      return new ethers.Contract(contractMeta.address, contractMeta.abi, signer);
+      return new ethers.Contract(validation.address, validation.abi, signer);
     } else {
-      return new ethers.Contract(contractMeta.address, contractMeta.abi, provider);
+      return new ethers.Contract(validation.address, validation.abi, provider);
     }
+  }, []);
+
+  const assertTransactionDestination = useCallback(async (
+    contract: ethers.Contract,
+    expectedName: string,
+    methodName?: string,
+    args: any[] = []
+  ): Promise<string> => {
+    return assertContractCallDestination(deploymentArtifacts, contract, expectedName, methodName, args);
   }, []);
 
   return (
@@ -323,6 +297,7 @@ export const Web3Provider: React.FC<{ children: React.ReactNode }> = ({ children
         signMessage,
         getContract,
         checkContractDeployed,
+        assertTransactionDestination,
       }}
     >
       {children}

@@ -22,6 +22,7 @@ export const LoginPage: React.FC = () => {
       case 'DEPARTMENT_OFFICER':
         return '/dashboard/government';
       case 'CONTRACTOR':
+      case 'CONTRACTOR_2':
         return '/dashboard/contractor';
       case 'ENGINEER':
         return '/dashboard/engineer';

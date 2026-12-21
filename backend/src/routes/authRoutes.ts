@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import { AuthController } from '../controllers/authController';
 import { authenticateJWT } from '../middleware/auth';
-import { preventSelfEscalation, requireRoles } from '../middleware/rbac';
+import { preventSelfEscalation, requireRoles, loginRateLimiter } from '../middleware/rbac';
 import { validateBody } from '../middleware/validate';
 import { UserRole } from '@tendertrace/shared';
 import { z } from 'zod';
@@ -27,7 +27,7 @@ const assignRoleSchema = z.object({
   role: z.string().min(1),
 });
 
-router.post('/login', validateBody(loginSchema), AuthController.login);
+router.post('/login', loginRateLimiter, validateBody(loginSchema), AuthController.login);
 router.post('/register', validateBody(registerSchema), preventSelfEscalation, AuthController.register);
 router.post('/refresh-token', AuthController.refreshToken);
 router.get('/me', authenticateJWT, AuthController.getMe);

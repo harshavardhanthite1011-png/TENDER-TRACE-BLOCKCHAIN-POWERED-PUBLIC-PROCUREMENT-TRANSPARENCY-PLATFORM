@@ -31,9 +31,11 @@ const flagSuspiciousSchema = z.object({
 // Overview & Audit Logs
 router.get('/overview', SuperAdminController.getOverview);
 router.get('/audit-logs', SuperAdminController.getAuditLogs);
+router.get('/indexer-status', SuperAdminController.getIndexerStatus);
 
 // Tender Review & Verification Queue
 router.get('/tenders', SuperAdminController.listTenders);
+router.post('/tenders/sync', SuperAdminController.syncTenders);
 router.get('/tenders/:id', SuperAdminController.getTenderDetail);
 router.post('/tenders/:id/approve', validateBody(optionalReasonSchema), SuperAdminController.approveTender);
 router.post('/tenders/:id/reject', validateBody(mandatoryReasonSchema), SuperAdminController.rejectTender);

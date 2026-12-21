@@ -1,7 +1,13 @@
 import React from 'react';
-import { Loader2, CheckCircle2, AlertCircle, ExternalLink, ShieldCheck } from 'lucide-react';
+import { Loader2, CheckCircle2, AlertCircle, AlertTriangle, ExternalLink, RefreshCw, ShieldCheck } from 'lucide-react';
 
-export type TxStepStatus = 'IDLE' | 'AWAITING_WALLET_APPROVAL' | 'SUBMITTED' | 'CONFIRMED' | 'FAILED';
+export type TxStepStatus =
+  | 'IDLE'
+  | 'AWAITING_WALLET_APPROVAL'
+  | 'SUBMITTED'
+  | 'CONFIRMED_ON_CHAIN_SYNC_PENDING'
+  | 'CONFIRMED'
+  | 'FAILED';
 
 interface TransactionModalProps {
   isOpen: boolean;
@@ -13,6 +19,8 @@ interface TransactionModalProps {
   gasUsed?: string | null;
   errorMessage?: string | null;
   isSepolia?: boolean;
+  onRetrySync?: () => void;
+  retryingSync?: boolean;
 }
 
 export const TransactionModal: React.FC<TransactionModalProps> = ({
@@ -25,10 +33,12 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
   gasUsed,
   errorMessage,
   isSepolia = true,
+  onRetrySync,
+  retryingSync = false,
 }) => {
   if (!isOpen) return null;
 
-  const isPending = status === 'AWAITING_WALLET_APPROVAL' || status === 'SUBMITTED';
+  const isPending = status === 'AWAITING_WALLET_APPROVAL' || status === 'SUBMITTED' || retryingSync;
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/70 backdrop-blur-sm animate-fade-in">
@@ -83,15 +93,94 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
             </div>
           )}
 
+          {status === 'CONFIRMED_ON_CHAIN_SYNC_PENDING' && (
+            <div className="space-y-4">
+              <div className="w-14 h-14 bg-amber-50 rounded-full flex items-center justify-center mx-auto text-amber-600">
+                <AlertTriangle className="w-8 h-8" />
+              </div>
+              <div>
+                <h3 className="text-base font-bold text-amber-900">Confirmed on Sepolia — Database Sync Pending</h3>
+                <p className="text-xs text-amber-800 mt-1 max-w-sm mx-auto">
+                  Your Ethereum Sepolia transaction succeeded and is confirmed on-chain. Do not submit it again in MetaMask—retry backend database synchronization below.
+                </p>
+              </div>
+
+              {errorMessage && (
+                <div className="bg-amber-50/80 p-3 rounded-xl border border-amber-200 text-left text-xs text-amber-900">
+                  <div className="font-semibold text-[11px] uppercase tracking-wide text-amber-700 mb-0.5">
+                    Backend Synchronization Detail
+                  </div>
+                  {errorMessage}
+                </div>
+              )}
+
+              {txHash && (
+                <div className="bg-slate-50 p-3 rounded-xl border border-slate-200 text-left space-y-2">
+                  <div>
+                    <div className="text-[10px] text-slate-400 font-medium">Confirmed Tx Hash</div>
+                    <div className="font-mono text-xs text-slate-800 break-all">{txHash}</div>
+                  </div>
+                  {(blockNumber || gasUsed) && (
+                    <div className="grid grid-cols-2 gap-2 pt-1 border-t border-slate-200 text-[11px]">
+                      {blockNumber && (
+                        <div>
+                          <span className="text-slate-400">Block:</span> <strong className="text-slate-800">#{blockNumber}</strong>
+                        </div>
+                      )}
+                      {gasUsed && (
+                        <div>
+                          <span className="text-slate-400">Gas Used:</span> <strong className="text-slate-800">{gasUsed}</strong>
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {onRetrySync && (
+                <button
+                  type="button"
+                  onClick={onRetrySync}
+                  disabled={retryingSync}
+                  className="w-full inline-flex items-center justify-center space-x-2 py-2.5 px-4 rounded-xl text-xs font-semibold bg-amber-600 hover:bg-amber-700 disabled:opacity-60 text-white transition-colors shadow-sm"
+                >
+                  {retryingSync ? (
+                    <>
+                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                      <span>Synchronizing with Backend...</span>
+                    </>
+                  ) : (
+                    <>
+                      <RefreshCw className="w-3.5 h-3.5" />
+                      <span>Retry Database Synchronization</span>
+                    </>
+                  )}
+                </button>
+              )}
+
+              {txHash && isSepolia && (
+                <a
+                  href={`https://sepolia.etherscan.io/tx/${txHash}`}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="w-full inline-flex items-center justify-center space-x-1.5 py-2.5 px-4 rounded-xl text-xs font-semibold bg-brand-800 hover:bg-brand-900 text-white transition-colors shadow-sm"
+                >
+                  <span>View on Sepolia Etherscan</span>
+                  <ExternalLink className="w-3.5 h-3.5" />
+                </a>
+              )}
+            </div>
+          )}
+
           {status === 'CONFIRMED' && (
             <div className="space-y-4">
               <div className="w-14 h-14 bg-emerald-50 rounded-full flex items-center justify-center mx-auto text-emerald-600">
                 <CheckCircle2 className="w-8 h-8" />
               </div>
               <div>
-                <h3 className="text-base font-bold text-emerald-900">Transaction Confirmed On-Chain!</h3>
+                <h3 className="text-base font-bold text-emerald-900">Fully Completed: Blockchain &amp; Database Synchronized</h3>
                 <p className="text-xs text-emerald-700 mt-1">
-                  The state change has been permanently recorded on the immutable ledger.
+                  Confirmed on Sepolia and verified in PostgreSQL.
                 </p>
               </div>
 

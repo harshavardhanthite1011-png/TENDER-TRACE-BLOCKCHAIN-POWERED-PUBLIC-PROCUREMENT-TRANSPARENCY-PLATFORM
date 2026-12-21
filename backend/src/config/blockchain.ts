@@ -12,7 +12,11 @@ const HARDHAT_LOCAL_DEFAULT_ADDRESSES = new Set([
 ]);
 
 let deploymentData: any = null;
-const deploymentPath = path.resolve(__dirname, 'contractsDeployment.json');
+const candidateDeploymentPaths = [
+  path.resolve(__dirname, 'contractsDeployment.json'),
+  path.resolve(__dirname, '../../src/config/contractsDeployment.json'),
+];
+const deploymentPath = candidateDeploymentPaths.find((p) => fs.existsSync(p)) || candidateDeploymentPaths[0];
 
 if (fs.existsSync(deploymentPath)) {
   try {
@@ -75,7 +79,28 @@ export function getDeployedContractAddress(contractName: string, overrideData?: 
   if (HARDHAT_LOCAL_DEFAULT_ADDRESSES.has(address.toLowerCase())) {
     return null;
   }
-  return address;
+
+  const normalized = ethers.getAddress(address);
+
+  // Reject inconsistent top-level vs network-scoped addresses when both exist
+  const topAddr = source?.contracts?.[contractName]?.address;
+  if (topAddr && ethers.isAddress(topAddr) && topAddr.toLowerCase() !== normalized.toLowerCase()) {
+    return null;
+  }
+
+  // Reject accidental contract confusion (e.g., FundManagement === MilestoneManagement)
+  for (const [otherName, otherMeta] of Object.entries<any>(networkDeployment.contracts || {})) {
+    if (
+      otherName !== contractName &&
+      otherMeta?.address &&
+      ethers.isAddress(otherMeta.address) &&
+      otherMeta.address.toLowerCase() === normalized.toLowerCase()
+    ) {
+      return null;
+    }
+  }
+
+  return normalized;
 }
 
 export function getContractInstance(
@@ -89,15 +114,13 @@ export function getContractInstance(
     return null;
   }
 
+  const validatedAddress = getDeployedContractAddress(contractName, overrideData);
   const contractInfo = networkDeployment?.contracts?.[contractName];
-  if (!contractInfo || !contractInfo.address || !ethers.isAddress(contractInfo.address)) {
-    return null;
-  }
-  if (HARDHAT_LOCAL_DEFAULT_ADDRESSES.has(contractInfo.address.toLowerCase())) {
+  if (!validatedAddress || !contractInfo) {
     return null;
   }
   const provider = signerOrProvider || getBlockchainProvider();
-  return new ethers.Contract(contractInfo.address, contractInfo.abi, provider);
+  return new ethers.Contract(validatedAddress, contractInfo.abi, provider);
 }
 
 export { deploymentData, HARDHAT_LOCAL_DEFAULT_ADDRESSES };

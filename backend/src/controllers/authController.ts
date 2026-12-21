@@ -4,15 +4,26 @@ import bcrypt from 'bcryptjs';
 import { ethers } from 'ethers';
 import { config } from '../config/env';
 import { dbStore } from '../db/prisma';
-import { UserRole } from '@tendertrace/shared';
+import { UserRole, isDesignatedSuperAdminUser } from '@tendertrace/shared';
 
 export class AuthController {
   static async login(req: Request, res: Response, next: NextFunction) {
     try {
-      const { email, password } = req.body;
-      const user = await dbStore.findUserByEmail(email);
+      const normalizedEmail = String(req.body.email || '').trim().toLowerCase();
+      const { password } = req.body;
+      const user = await dbStore.findUserByEmail(normalizedEmail);
 
       if (!user) {
+        await dbStore.createAuditLog({
+          userId: null,
+          userRole: null,
+          action: 'LOGIN_FAILED',
+          resourceType: 'User',
+          resourceId: null,
+          reason: 'Invalid credentials (unknown email)',
+          details: { email: normalizedEmail, reason: 'USER_NOT_FOUND' },
+          ipAddress: req.ip,
+        });
         return res.status(401).json({
           success: false,
           error: 'Invalid email address or password.',
@@ -20,6 +31,16 @@ export class AuthController {
       }
 
       if (!user.isActive) {
+        await dbStore.createAuditLog({
+          userId: user.id,
+          userRole: user.role,
+          action: 'LOGIN_FAILED',
+          resourceType: 'User',
+          resourceId: user.id,
+          reason: 'Account is suspended or deactivated',
+          details: { email: user.email, role: user.role, reason: 'INACTIVE_ACCOUNT' },
+          ipAddress: req.ip,
+        });
         return res.status(403).json({
           success: false,
           error: 'Account is suspended or deactivated. Please contact platform governance.',
@@ -28,9 +49,36 @@ export class AuthController {
 
       const isMatch = await bcrypt.compare(password, user.passwordHash);
       if (!isMatch) {
+        await dbStore.createAuditLog({
+          userId: user.id,
+          userRole: user.role,
+          action: 'LOGIN_FAILED',
+          resourceType: 'User',
+          resourceId: user.id,
+          reason: 'Invalid password',
+          details: { email: user.email, role: user.role, reason: 'INVALID_PASSWORD' },
+          ipAddress: req.ip,
+        });
         return res.status(401).json({
           success: false,
           error: 'Invalid email address or password.',
+        });
+      }
+
+      if (user.role === UserRole.SUPER_ADMIN && !isDesignatedSuperAdminUser(user)) {
+        await dbStore.createAuditLog({
+          userId: user.id,
+          userRole: user.role,
+          action: 'SUPER_ADMIN_ACCESS_DENIED',
+          resourceType: 'User',
+          resourceId: user.id,
+          reason: 'Non-designated account attempted SUPER_ADMIN login',
+          details: { email: user.email, role: user.role },
+          ipAddress: req.ip,
+        });
+        return res.status(403).json({
+          success: false,
+          error: 'Access Denied. Only the single designated Super Admin account may authenticate with SUPER_ADMIN privileges.',
         });
       }
 
@@ -95,7 +143,8 @@ export class AuthController {
         });
       }
 
-      const existing = await dbStore.findUserByEmail(email);
+      const normalizedEmail = String(email || '').trim().toLowerCase();
+      const existing = await dbStore.findUserByEmail(normalizedEmail);
       if (existing) {
         return res.status(409).json({
           success: false,
@@ -107,7 +156,7 @@ export class AuthController {
 
       // walletVerified stays false until proven via cryptographic signature on /auth/link-wallet
       const newUser = await dbStore.createUser({
-        email,
+        email: normalizedEmail,
         passwordHash,
         fullName,
         phoneNumber,
@@ -306,6 +355,13 @@ export class AuthController {
 
       if (!user || !user.isActive) {
         return res.status(401).json({ success: false, error: 'Invalid refresh token.' });
+      }
+
+      if (user.role === UserRole.SUPER_ADMIN && !isDesignatedSuperAdminUser(user)) {
+        return res.status(403).json({
+          success: false,
+          error: 'SUPER_ADMIN session denied for non-designated account.',
+        });
       }
 
       const newAccessToken = jwt.sign(

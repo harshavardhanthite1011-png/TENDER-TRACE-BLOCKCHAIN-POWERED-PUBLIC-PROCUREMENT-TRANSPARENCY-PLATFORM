@@ -15,9 +15,9 @@ dotenv.config({ path: path.resolve(__dirname, ".env") });
 const rawRpcUrl = (process.env.SEPOLIA_RPC_URL || "").trim().replace(/^["']|["']$/g, "");
 const SEPOLIA_RPC_URL = rawRpcUrl || "https://eth-sepolia.g.alchemy.com/v2/demo";
 
-// Sanitize deployer private key: trim, normalize 0x prefix, and validate 64-char hex length
-const rawPrivateKey = process.env.DEPLOYER_PRIVATE_KEY?.trim() || "";
-const formattedPrivateKey = rawPrivateKey.length >= 64
+// Sanitize deployer private key: trim quotes/whitespace and accept only valid 32-byte hex keys
+const rawPrivateKey = (process.env.DEPLOYER_PRIVATE_KEY || "").trim().replace(/^["']|["']$/g, "");
+const formattedPrivateKey = /^(0x)?[0-9a-fA-F]{64}$/.test(rawPrivateKey)
   ? (rawPrivateKey.startsWith("0x") ? rawPrivateKey : `0x${rawPrivateKey}`)
   : null;
 const DEPLOYER_PRIVATE_KEYS = formattedPrivateKey ? [formattedPrivateKey] : [];

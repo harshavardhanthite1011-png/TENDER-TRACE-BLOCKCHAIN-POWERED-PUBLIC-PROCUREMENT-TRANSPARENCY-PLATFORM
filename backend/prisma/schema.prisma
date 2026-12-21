@@ -157,9 +157,10 @@ model Contractor {
   id                 String       @id @default(uuid())
   companyName        String
   registrationNumber String       @unique
-  panNumber          String       @unique
-  gstin              String       @unique
+  panNumber          String?      @unique
+  gstin              String?      @unique
   walletAddress      String       @unique
+  contractorType     String       @default("PRODUCTION")
   isVerified         Boolean      @default(false)
   rating             Float?
   createdAt          DateTime     @default(now())
@@ -187,8 +188,15 @@ model Tender {
   status               TenderStatus @default(DRAFT)
   bidOpeningDate       DateTime
   bidClosingDate       DateTime
-  onChainTenderId      BigInt?                  @unique
+  onChainTenderId      BigInt?
   blockchainTxHash     String?                  @unique
+  chainId              Int?
+  contractAddress      String?
+  blockchainNetwork    String?
+  blockNumber          BigInt?
+  eventLogIndex        Int?
+  syncStatus           String                   @default("LOCAL_ONLY")
+  plannedMilestones    Json?
   createdById          String?
   createdBy            User?                    @relation("CreatedTenders", fields: [createdById], references: [id], onDelete: SetNull)
   verificationStatus   TenderVerificationStatus @default(PENDING_REVIEW)
@@ -216,12 +224,29 @@ model Tender {
   blockchainTxs        BlockchainTransaction[]
   reviewHistory        TenderReview[]
 
+  @@unique([chainId, contractAddress, onChainTenderId])
+  @@unique([chainId, blockchainTxHash, eventLogIndex])
   @@index([status])
   @@index([verificationStatus])
   @@index([isArchived])
   @@index([createdById])
   @@index([departmentId])
   @@index([category])
+  @@index([syncStatus])
+}
+
+model BlockchainIndexerCheckpoint {
+  id                 String   @id @default(uuid())
+  chainId            Int
+  network            String
+  contractName       String
+  contractAddress    String
+  lastProcessedBlock BigInt
+  lastSyncedAt       DateTime @default(now())
+  lastError          String?
+  updatedAt          DateTime @updatedAt
+
+  @@unique([chainId, contractAddress, contractName])
 }
 
 model TenderReview {
@@ -291,7 +316,9 @@ model Project {
   description            String
   totalBudgetPaise       BigInt
   disbursedAmountPaise   BigInt        @default(0)
-  onChainProjectId       BigInt?       @unique
+  onChainProjectId       BigInt?
+  chainId                Int?
+  contractAddress        String?
   budgetAllocated        Boolean       @default(false)
   budgetAllocationTxHash String?       @unique
   status                 ProjectStatus @default(INITIALIZED)
@@ -306,6 +333,8 @@ model Project {
   complaints           Complaint[]
   documents            Document[]
 
+  @@unique([chainId, contractAddress, onChainProjectId])
+  @@index([onChainProjectId])
   @@index([departmentId])
   @@index([contractorId])
   @@index([status])
@@ -321,7 +350,9 @@ model Milestone {
   estimatedDurationDays Int
   allocatedAmountPaise  BigInt
   status                MilestoneStatus @default(PENDING)
-  onChainMilestoneId    BigInt?         @unique
+  onChainMilestoneId    BigInt?
+  chainId               Int?
+  contractAddress       String?
   evidenceHash          String?
   blockchainTxHash      String?         @unique
   createdAt             DateTime        @default(now())
@@ -332,6 +363,8 @@ model Milestone {
   approvals             Approval[]
 
   @@unique([projectId, sequenceNumber])
+  @@unique([chainId, contractAddress, onChainMilestoneId])
+  @@index([onChainMilestoneId])
   @@index([projectId])
   @@index([status])
 }
@@ -380,7 +413,9 @@ model Approval {
 model Payment {
   id                    String        @id @default(uuid())
   paymentReference      String        @unique
-  onChainPaymentId      BigInt?       @unique
+  onChainPaymentId      BigInt?
+  chainId               Int?
+  contractAddress       String?
   projectId             String
   project               Project       @relation(fields: [projectId], references: [id], onDelete: Restrict)
   milestoneId           String        @unique
@@ -406,6 +441,8 @@ model Payment {
   blockchainTx          BlockchainTransaction? @relation(fields: [blockchainTxId], references: [id])
   blockchainTxId        String?
 
+  @@unique([chainId, contractAddress, onChainPaymentId])
+  @@index([onChainPaymentId])
   @@index([projectId])
   @@index([milestoneId])
   @@index([status])

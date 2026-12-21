@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
+import { DESIGNATED_SUPER_ADMIN_EMAIL } from '@tendertrace/shared';
 import { ShieldAlert, Lock, Mail, Eye, EyeOff, AlertCircle, ExternalLink } from 'lucide-react';
 
 export const LoginPage: React.FC = () => {
@@ -18,10 +19,17 @@ export const LoginPage: React.FC = () => {
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
+    const normalizedEmail = email.trim().toLowerCase();
+    if (normalizedEmail !== DESIGNATED_SUPER_ADMIN_EMAIL) {
+      setError(
+        `Access denied: Only the single designated Super Admin account (${DESIGNATED_SUPER_ADMIN_EMAIL}) can sign in to the Governance Portal.`
+      );
+      return;
+    }
     setLoading(true);
 
     try {
-      await login(email.trim(), password);
+      await login(normalizedEmail, password);
       navigate('/', { replace: true });
     } catch (err: any) {
       setError(
@@ -78,7 +86,7 @@ export const LoginPage: React.FC = () => {
                 required
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                placeholder="superadmin@tendertrace.gov.in"
+                placeholder={DESIGNATED_SUPER_ADMIN_EMAIL}
                 className="w-full pl-9 pr-3 py-2 text-xs text-white bg-slate-950 border border-slate-700 rounded-xl focus:ring-2 focus:ring-teal-500 focus:border-teal-500 outline-none placeholder-slate-500"
               />
             </div>

@@ -90,7 +90,7 @@ async function runDemo() {
   printStep(3, 'Contractors submit V2 domain-bound sealed-bid commitments');
   const bidAmountRupees = 4850000; // ₹48,50,000
   const nonce = 'demo_secret_nonce_apex_2026';
-  const contractorWallet = '0x70997970C51812dc3A010C7d01b50e0d17dc79C8';
+  const contractorWallet = '0xEb73E9ca8df1A555AECD8d7cF2d74E43Ba2Cda8D';
   const domainTagV2 = ethers.keccak256(ethers.toUtf8Bytes('TENDERTRACE_BID_V2'));
   const biddingAddress = ethers.ZeroAddress;
   const numericTenderId = BigInt(tenderRes.data.data.onChainTenderId || 1);

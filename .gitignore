@@ -35,3 +35,4 @@ backend/prisma/*.db-journal
 uploads/
 *.log
 .DS_Store
+

@@ -1,5 +1,6 @@
 import React from 'react';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
+import { isDesignatedSuperAdminUser } from '@tendertrace/shared';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { AdminHeader } from './components/AdminHeader';
 import { LoginPage } from './pages/LoginPage';
@@ -16,7 +17,7 @@ const ProtectedSuperAdminRoute: React.FC<{ children: React.ReactNode }> = ({ chi
     );
   }
 
-  if (!isAuthenticated || user?.role !== 'SUPER_ADMIN') {
+  if (!isAuthenticated || !isDesignatedSuperAdminUser(user)) {
     return <Navigate to="/login" replace />;
   }
 

@@ -1,6 +1,6 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import { api, ADMIN_TOKEN_KEY, ADMIN_USER_KEY } from '../api/client';
-import { UserRole } from '@tendertrace/shared';
+import { isDesignatedSuperAdminUser } from '@tendertrace/shared';
 
 export interface AdminUser {
   id: string;
@@ -41,7 +41,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         // Server-side verification prevents client-side storage role tampering
         const res = await api.get('/auth/me');
         const verifiedUser: AdminUser | undefined = res.data?.data;
-        if (!verifiedUser || verifiedUser.role !== UserRole.SUPER_ADMIN) {
+        if (!verifiedUser || !isDesignatedSuperAdminUser(verifiedUser)) {
           localStorage.removeItem(ADMIN_TOKEN_KEY);
           localStorage.removeItem(ADMIN_USER_KEY);
           setUser(null);
@@ -70,8 +70,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       const res = await api.post('/auth/login', { email, password });
       const { user: userData, tokens } = res.data.data;
 
-      if (!userData || userData.role !== UserRole.SUPER_ADMIN) {
-        throw new Error('Access denied: Only authorized SUPER_ADMIN accounts may sign in to the Governance Portal.');
+      if (!isDesignatedSuperAdminUser(userData)) {
+        throw new Error(
+          'Access denied: Only the single designated SUPER_ADMIN account may sign in to the Governance Portal.'
+        );
       }
 
       setUser(userData);
@@ -96,7 +98,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       value={{
         user,
         token,
-        isAuthenticated: !!user && !!token && user.role === UserRole.SUPER_ADMIN,
+        isAuthenticated: !!user && !!token && isDesignatedSuperAdminUser(user),
         isLoading,
         login,
         logout,

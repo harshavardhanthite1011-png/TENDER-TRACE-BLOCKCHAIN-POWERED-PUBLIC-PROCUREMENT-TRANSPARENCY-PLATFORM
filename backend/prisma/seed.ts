@@ -59,7 +59,7 @@ async function main() {
       registrationNumber: 'CIN-U45200MH2014PTC254890',
       panNumber: 'AABCA1234F',
       gstin: '27AABCA1234F1Z5',
-      walletAddress: '0x70997970C51812dc3A010C7d01b50e0d17dc79C8',
+      walletAddress: '0xEb73E9ca8df1A555AECD8d7cF2d74E43Ba2Cda8D',
       isVerified: true,
       rating: 4.8,
     },
@@ -71,7 +71,7 @@ async function main() {
       registrationNumber: 'CIN-U45201DL2016PTC301245',
       panNumber: 'BBBCB5678G',
       gstin: '27BBBCB5678G1Z2',
-      walletAddress: '0x3C44CdDdB6a900fa2b585dd299e03d12FA4293BC',
+      walletAddress: '0x7cCf171C274072c592aA7442cB1e4df12BdAaE86',
       isVerified: true,
       rating: 4.5,
     },
@@ -85,7 +85,7 @@ async function main() {
       fullName: 'Dr. Rajesh Sharma',
       phoneNumber: '+91 98201 11223',
       role: Role.GOVERNMENT_ADMIN,
-      walletAddress: '0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266',
+      walletAddress: '0xcb6e75935B5CA6203bd1fbe7Eff2876F421a9163',
       walletVerified: true,
       departmentId: pwdDept.id,
     },
@@ -98,7 +98,7 @@ async function main() {
       fullName: 'Sunil Deshmukh (Executive Engineer)',
       phoneNumber: '+91 98202 33445',
       role: Role.DEPARTMENT_OFFICER,
-      walletAddress: '0x90F79bf6EB2c4f870365E785982E1f101E93b906',
+      walletAddress: '0xb3E0c4B020a07CbF73ee530363e4DdC2603d7b37',
       walletVerified: true,
       departmentId: pwdDept.id,
     },
@@ -117,6 +117,19 @@ async function main() {
     },
   });
 
+  const contractorUser2 = await prisma.user.create({
+    data: {
+      email: 'contact@bharatinfra.com',
+      passwordHash,
+      fullName: 'Suresh Nair (Bharat Infrastructure Consortium)',
+      phoneNumber: '+91 98203 55668',
+      role: Role.CONTRACTOR,
+      walletAddress: contractor2.walletAddress,
+      walletVerified: true,
+      contractorId: contractor2.id,
+    },
+  });
+
   const engineerUser = await prisma.user.create({
     data: {
       email: 'engineer@inspections.gov.in',
@@ -124,7 +137,7 @@ async function main() {
       fullName: 'Er. Priya Kulkarni',
       phoneNumber: '+91 98204 77889',
       role: Role.ENGINEER,
-      walletAddress: '0x15d34AAf54267DB7D7c367839AAf71A00a2C6A65',
+      walletAddress: '0x0a44862E07588fd8A0d1CA053680ba7C81b82a44',
       walletVerified: true,
       departmentId: pwdDept.id,
     },
@@ -137,7 +150,7 @@ async function main() {
       fullName: 'Anand Verma (Chief Accounts Officer)',
       phoneNumber: '+91 98205 99001',
       role: Role.FINANCE_OFFICER,
-      walletAddress: '0x9965507D1a55bcC2695C58ba16FB37d819B0A4dc',
+      walletAddress: '0x4fbb330589aA40f1d3718540E4f2A33fA2A00035',
       walletVerified: true,
       departmentId: pwdDept.id,
     },
@@ -150,7 +163,7 @@ async function main() {
       fullName: 'Kavita Iyer (Deputy Finance Director)',
       phoneNumber: '+91 98205 99002',
       role: Role.FINANCE_OFFICER,
-      walletAddress: '0x14dC79964da2C08b23698B3D3cc7Ca32193d9955',
+      walletAddress: '0xdA7e040e30e62D1bCdb26b358404d29C246409fc',
       walletVerified: true,
       departmentId: pwdDept.id,
     },
