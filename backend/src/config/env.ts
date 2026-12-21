@@ -88,11 +88,20 @@ export function isConfiguredSepoliaRpcUrl(url: string | undefined): boolean {
 
 const resolvedJwtSecrets = validateProductionConfig(process.env);
 
+const resolvedUploadsDir = path.resolve(
+  process.env.UPLOAD_DIR || (process.env.VERCEL ? '/tmp/tendertrace-uploads' : './uploads')
+);
+const extraCorsOrigins = (process.env.CORS_ALLOWED_ORIGINS || '')
+  .split(',')
+  .map((s) => s.trim())
+  .filter(Boolean);
+
 export const config = {
   env: process.env.NODE_ENV || 'development',
   port: parseInt(process.env.PORT || '5000', 10),
   frontendUrl: process.env.FRONTEND_URL || 'http://localhost:5173',
   adminUrl: process.env.ADMIN_URL || 'http://localhost:5174',
+  corsAllowedOrigins: extraCorsOrigins,
   usePostgres: isConfiguredPostgresUrl(resolvedJwtSecrets.databaseUrl),
   jwt: {
     accessSecret: resolvedJwtSecrets.accessSecret,
@@ -107,7 +116,7 @@ export const config = {
     chainId: 11155111,
   },
   uploads: {
-    dir: path.resolve(process.env.UPLOAD_DIR || './uploads'),
+    dir: resolvedUploadsDir,
     maxFileSizeMb: parseInt(process.env.MAX_FILE_SIZE_MB || '10', 10),
   },
   superAdmin: {

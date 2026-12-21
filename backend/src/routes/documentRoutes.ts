@@ -8,10 +8,17 @@ import { config } from '../config/env';
 
 const router = Router();
 
-// Configure storage for file uploads
-const uploadDir = path.resolve(config.uploads.dir);
-if (!fs.existsSync(uploadDir)) {
-  fs.mkdirSync(uploadDir, { recursive: true });
+// Configure storage for file uploads (falls back safely to /tmp on read-only serverless filesystems)
+let uploadDir = path.resolve(config.uploads.dir);
+try {
+  if (!fs.existsSync(uploadDir)) {
+    fs.mkdirSync(uploadDir, { recursive: true });
+  }
+} catch {
+  uploadDir = '/tmp/tendertrace-uploads';
+  if (!fs.existsSync(uploadDir)) {
+    fs.mkdirSync(uploadDir, { recursive: true });
+  }
 }
 
 const storage = multer.diskStorage({

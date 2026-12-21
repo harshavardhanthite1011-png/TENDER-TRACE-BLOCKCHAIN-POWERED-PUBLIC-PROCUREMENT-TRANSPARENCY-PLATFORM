@@ -14,6 +14,7 @@ import { config } from './config/env';
 
 export function createApp(): Express {
   const app = express();
+  app.set('trust proxy', 1);
 
   // 1. Security Headers
   app.use(
@@ -28,6 +29,7 @@ export function createApp(): Express {
       [
         config.frontendUrl,
         config.adminUrl,
+        ...(config.corsAllowedOrigins || []),
         'http://localhost:5173',
         'http://127.0.0.1:5173',
         'http://localhost:5174',

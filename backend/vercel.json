@@ -1,0 +1,14 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "version": 2,
+  "installCommand": "npm install --prefix ..",
+  "buildCommand": "npm run build --workspace=@tendertrace/shared --prefix .. && npm run build",
+  "functions": {
+    "api/index.ts": {
+      "includeFiles": "{dist/**,src/config/contractsDeployment.json,prisma/schema.prisma}"
+    }
+  },
+  "rewrites": [
+    { "source": "/(.*)", "destination": "/api/index" }
+  ]
+}

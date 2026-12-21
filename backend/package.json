@@ -4,7 +4,7 @@
   "description": "Backend API for TenderTrace",
   "main": "dist/server.js",
   "scripts": {
-    "build": "npm run db:generate && tsc -p tsconfig.build.json",
+    "build": "npm run db:generate && tsc -p tsconfig.build.json && node -e \"const fs=require('fs');fs.mkdirSync('dist/config',{recursive:true});fs.copyFileSync('src/config/contractsDeployment.json','dist/config/contractsDeployment.json');\"",
     "typecheck": "tsc --noEmit",
     "start": "node dist/server.js",
     "dev": "ts-node-dev --respawn --transpile-only src/server.ts",
