@@ -1,347 +1,598 @@
+<div align="center">
+
 # TenderTrace
 
 ### Every Tender. Every Milestone. Every Rupee. Traceable.
 
-**A blockchain-powered public procurement transparency and accountability prototype.**
+**Blockchain-Powered Public Procurement Transparency, Sealed Bidding, Milestone Verification, and Dual-Control Treasury Accountability Platform**
 
-<p align="center">
-  <strong>Deployed &amp; Verified on Ethereum Sepolia (Chain ID: 11155111)</strong><br/>
-  <strong>Multi-Role Separation of Duties &amp; Dual Finance Approval</strong><br/>
-  <strong>Public Transparency &amp; Cryptographic Record Verification</strong>
-</p>
+[![Ethereum Sepolia](https://img.shields.io/badge/Ethereum-Sepolia%20(11155111)-3C3C3D?logo=ethereum&logoColor=white)](https://sepolia.etherscan.io/)
+[![Solidity](https://img.shields.io/badge/Solidity-0.8.24-363636?logo=solidity&logoColor=white)](packages/contracts/contracts)
+[![TypeScript](https://img.shields.io/badge/TypeScript-5.6-3178C6?logo=typescript&logoColor=white)](tsconfig.base.json)
+[![React](https://img.shields.io/badge/React-18.3-61DAFB?logo=react&logoColor=black)](frontend/package.json)
+[![PostgreSQL](https://img.shields.io/badge/PostgreSQL-Prisma%205.22-2D3748?logo=prisma&logoColor=white)](backend/prisma/schema.prisma)
 
----
-
-## 1. Project Overview
-
-TenderTrace is a blockchain-powered public procurement transparency and accountability prototype designed to make tender processes, contractor selection, project execution, milestone approvals, and payment authorization records more transparent, traceable, and auditable.
-
-It combines **Ethereum Sepolia smart contracts, role-based access control, PostgreSQL via Prisma ORM, a Node.js + Express REST API, and a React + Vite frontend** so every procurement stage produces tamper-evident, publicly verifiable records without storing private user PII or large operational documents on a public blockchain.
-
-> **Scope Disclaimer:** TenderTrace is an academic/technical procurement transparency prototype. It is **not** officially integrated with any government procurement department and does **not** execute real government payments or INR bank transfers. Real INR payments remain within authorized banking systems, while Ethereum Sepolia records verifiable authorization events and testnet gas transactions alongside off-chain bank UTR settlement references.
+</div>
 
 ---
 
-## 2. Problem Statement
+## 🌐 Live Application
 
-Traditional public procurement workflows frequently suffer from:
+**LIVE PROJECT:** https://tender-trace-blockchain-powered-pub.vercel.app/
 
-- **Opaque bidding and award decisions** with limited independent verifiability.
-- **Weak separation of duties** where single accounts or uncoordinated actors can approve work and release funds.
-- **Difficulty tracking physical milestone execution** against contractor evidence and engineering sign-offs.
-- **Fragmented audit trails** spread across departmental silos.
-- **Limited citizen visibility** into project budgets, disbursements, and approval Accountability.
+> **[🚀 Launch TenderTrace — Live Application](https://tender-trace-blockchain-powered-pub.vercel.app/)**
+
+> **Deployment Note:** The URL above hosts the deployed TenderTrace web frontend ([`frontend/vercel.json`](frontend/vercel.json)). Full end-to-end interactive operations require the companion Express REST API ([`backend/`](backend/)), standalone Super Admin portal ([`admin/`](admin/)), a hosted PostgreSQL database, and MetaMask configured on **Ethereum Sepolia (Chain ID `11155111`)**. See [Deployment](#-deployment) for exact service status and configuration details.
 
 ---
 
-## 3. Proposed Solution
+<details>
+<summary><strong>Quick Navigation</strong></summary>
 
-TenderTrace anchors critical state transitions and authorization events onto four interconnected Solidity smart contracts deployed on **Ethereum Sepolia (Chain ID `11155111`)**, synchronized with a transactional **PostgreSQL + Prisma** operational store and **SHA-256** document integrity verification:
+- [Project Overview](#-project-overview)
+- [Key Features](#-key-features)
+- [Technology Stack](#-technology-stack)
+- [System Architecture](#-system-architecture)
+- [Project Directory Structure](#-project-directory-structure)
+- [Database Architecture](#-database-architecture)
+- [Smart Contract Architecture](#-smart-contract-architecture)
+- [Role-Based Access Control](#-role-based-access-control)
+- [Procurement Workflow](#-procurement-workflow)
+- [Local Installation](#-local-installation)
+- [API Overview](#-api-overview)
+- [Testing and Quality Assurance](#-testing-and-quality-assurance)
+- [Deployment](#-deployment)
+- [Security and Limitations](#-security-and-limitations)
+- [Screenshots and Demonstration](#-screenshots-and-demonstration)
+- [Documentation Navigation](#-documentation-navigation)
 
-- **Sealed-bid commit-reveal (`BiddingSystem`)** bound to chain ID, contract address, tender ID, bidder wallet, bid amount, and secret nonce prevents premature bid leakage and cross-contract replay.
-- **Strict least-privilege separation of duties** ensures the Root Administrator configures roles and allocates budgets only, while Department Officers, Contractors, Engineers, and two distinct Finance Officers execute their respective stages independently.
-- **Dual-finance approval (`FundManagement`)** enforces two separate Finance Officer signatures (`PARTIALLY_APPROVED` -> `APPROVED`) before settlement can be recorded.
-- **Public transparency portal** allows any citizen or auditor to inspect tenders, awarded projects, milestone statuses, and Sepolia transaction verification without needing a Web3 wallet.
+</details>
 
 ---
 
-## 4. Key Capabilities
+## 📖 Project Overview
 
-| Capability | Description |
+**TenderTrace** is an academic and technical prototype designed to bring cryptographic verifiability, strict separation of duties, and end-to-end financial traceability to public procurement workflows.
+
+Traditional public procurement frequently struggles with opaque bidding outcomes, fragmented records across departments, weak separation between engineering sign-off and payment authorization, and minimal visibility for citizens. TenderTrace addresses these challenges with a **hybrid on-chain + relational architecture**:
+
+- **Ethereum Sepolia Smart Contracts (Chain ID `11155111`)** serve as the immutable authorization and commitment layer for tender state transitions, domain-bound sealed bids, milestone approvals, budget ceilings, and dual-finance payment authorizations.
+- **PostgreSQL + Prisma ORM + Node.js/Express** handle operational data, relational queries, role-based REST APIs, SHA-256 document verification, serializable payment state locking, and immutable governance audit logs without placing large files or private PII on a public blockchain.
+- **Zero-Wallet Public Transparency Portal** enables any citizen, journalist, or auditor to inspect public tenders, awarded contracts, milestone progress, and Sepolia transaction receipts independently without connecting a Web3 wallet.
+
+> **Prototype & Banking Scope Notice:** TenderTrace runs on the **Ethereum Sepolia testnet** and is not affiliated with any government agency. Actual INR fund transfers always occur off-chain through authorized banking channels (NEFT/RTGS); smart contracts enforce approval thresholds, budget caps, and UTR settlement audit anchoring rather than moving fiat or native crypto funds.
+
+---
+
+## ✨ Key Features
+
+### 1. Tender Management
+- Draft, publish, close, evaluate, and award procurement tenders via `Department Officer` role workflows.
+- On-chain tender deadline enforcement (`bidClosingTime` against authoritative Sepolia `block.timestamp`) synchronizing PostgreSQL evaluation states only after on-chain closure is confirmed.
+- Planned milestone definitions carried cleanly into awarded contract initialization.
+
+### 2. Sealed Bidding (Domain-Bound V2 Commit-Reveal)
+- Pre-registration and blacklisting controls on `BiddingSystem`.
+- Cryptographic sealed commitments (`TENDERTRACE_BID_V2`) bound to `chainId`, `BiddingSystem` address, `tenderId`, bidder wallet, `amountPaise`, and secret `nonce` to block cross-chain, cross-contract, and cross-tender replay.
+- Pre-submission ABI/selector validation (`submitBidCommitment(uint256,bytes32)`), UTC closing window checks, and strict confidential redaction until bidding closes and bids are revealed.
+
+### 3. Contractor Management
+- Verified vendor registry linked 1:1 to Ethereum wallets and user accounts (`Contractor` + `User` models).
+- Read-only contractor eligibility verification combining PostgreSQL verification status with live Sepolia `BiddingSystem.contractors(wallet)` registration and blacklist checks.
+
+### 4. Milestone Management
+- Per-project milestone creation on `MilestoneManagement` with sequence uniqueness, integer-paise budget allocations, and `ContractDetailPage` / `MilestoneTimeline` progress tracking.
+- Contractor evidence upload with server-side **SHA-256** cryptographic hashing anchored on-chain (`submitEvidenceHash`).
+- Independent `Engineer` physical inspection (`verifyMilestone`) followed by `Department Officer` formal approval (`approveMilestone`).
+
+### 5. Financial Management & Dual Control
+- Mandatory `Government Admin` on-chain budget allocation (`FundManagement.allocateBudget`) before contractor payment claims are permitted.
+- Pre-MetaMask duplicate payment guards and idempotent reconciliation (`milestoneToPayment` + `PaymentRequested` receipt inspection) preventing duplicate claim reverts.
+- Strict **two-distinct-officer dual finance approval** (`REQUESTED` → `PARTIALLY_APPROVED` 1/2 → `APPROVED` 2/2) enforced identically in Solidity and PostgreSQL `Serializable` transactions.
+- Off-chain INR bank transfer recording with UTR/NEFT references (`confirmPaymentSettlement`) and strict project-level disbursement/budget isolation.
+
+### 6. Public Transparency & Forensic Auditing
+- Wallet-free public overview, active/archived tender listings, contract milestone progress views, citizen complaint submissions, and live Sepolia `txHash` verification (`PublicController`).
+- Dedicated `Auditor` dashboard for inspecting audit logs, payment/milestone mismatches, and flagged anomalies.
+
+### 7. Super Admin Governance (`admin/` Portal)
+- Standalone React portal reserved exclusively for the designated `SUPER_ADMIN` account (`harshavardhanthite1011@gmail.com`) with bcrypt hashing, login rate limiting, and mandatory reason logging.
+- Tender legitimacy review (verify, reject, suspend, archive without destroying audit history), suspicious-activity flagging, database table oversight, CSV export, and user suspension controls.
+
+---
+
+## 🛠 Technology Stack
+
+| Layer | Technologies Used (Verified from Workspace Manifests) |
 |---|---|
-| Tender Lifecycle Management | Create, publish, close, evaluate, and award tenders with strict state transitions |
-| Domain-Bound Sealed Bidding | V2 commit-reveal cryptographic hashing protecting bid confidentiality until reveal |
-| Admin Budget Allocation | Explicit Government Admin budget authorization required before milestone payment requests |
-| Milestone & Evidence Tracking | Contractor evidence submission (SHA-256 hashed), Engineer inspection, and Officer approval |
-| Dual Finance Approval | Independent 1/2 and 2/2 approvals from two distinct Finance Officer wallets; self-approval & duplicate signing blocked |
-| Off-Chain Settlement Recording | Records external bank UTR/NEFT reference against fully approved payments (INR stays in banking rails) |
-| Transaction Replay & Integrity Guards | Rejects reused `txHash` values, mismatched senders, or forged receipt claims |
-| Integer Paise Accounting | Stores monetary values in integer paise (`BigInt`) to prevent floating-point rounding drift |
-| Public Transparency & Audit Trail | Wallet-free citizen dashboard plus anomaly-review tools for Auditors |
+| **Frontend (`frontend/`)** | React `18.3.1`, TypeScript `5.6.3`, Vite `5.4.10`, Tailwind CSS `3.4.14`, React Router `6.27.0`, React Hook Form `7.53.1`, Zod `3.23.8`, Axios `1.7.7`, Lucide React `0.454.0`, Ethers.js `6.13.0` |
+| **Admin Portal (`admin/`)** | React `18.3.1`, TypeScript `5.6.3`, Vite `5.4.10`, Tailwind CSS `3.4.14`, React Router `6.27.0`, Axios `1.7.7`, Lucide React `0.454.0` |
+| **Backend (`backend/`)** | Node.js `20+`, Express `4.21.1`, TypeScript `5.6.3`, JWT (`jsonwebtoken 9.0.2`), `bcryptjs 2.4.3`, Helmet `8.0.0`, `express-rate-limit 7.4.1`, Multer `1.4.5-lts.1`, Zod `3.23.8` |
+| **Database & ORM** | PostgreSQL, Prisma Client & CLI `5.22.0` (`Serializable` isolation for approval & settlement writes) |
+| **Smart Contracts (`packages/contracts/`)** | Solidity `0.8.24`, OpenZeppelin Contracts `5.0.2` (`AccessControl`, `ReentrancyGuard`, `Pausable`), Hardhat `2.22.15`, `@nomicfoundation/hardhat-toolbox 5.0.0` |
+| **Blockchain Network & Wallet** | Ethereum Sepolia Testnet (Chain ID `11155111`), MetaMask (`BrowserProvider`), EIP-7702 `DelegationManager` receipt verification |
+| **Shared Package (`packages/shared/`)** | Shared roles, Sepolia chain constants, INR-to-paise `BigInt` formatting, deterministic ID resolvers |
+| **Testing & Tooling** | Jest `29.7.0`, Supertest `7.0.0`, Hardhat/Chai/Mocha, Concurrently `9.1.0`, Vercel (`vercel.json` per app) |
 
 ---
 
-## 5. Technology Stack
+## 🏗 System Architecture
 
-| Layer | Technologies |
+TenderTrace separates user interaction, backend validation/persistence, and on-chain authorization cleanly. **PostgreSQL does not execute blockchain transactions**; users sign Sepolia transactions in MetaMask (or EOA/EIP-7702 delegated accounts), after which the Express backend verifies receipts, event logs, chain ID, destination addresses, and signers before updating PostgreSQL.
+
+```mermaid
+flowchart TB
+    subgraph Clients["Client Layer (Browser + MetaMask)"]
+        U["Citizens & Role Users"]
+        FE["Frontend App - React + Vite (frontend/)"]
+        AD["Super Admin Portal - React + Vite (admin/)"]
+        MM["MetaMask Wallet Provider"]
+        U --> FE
+        U --> AD
+        FE --> MM
+    end
+
+    subgraph Backend["Application & Verification Layer (backend/)"]
+        API["Express REST API (/api/v1)"]
+        AUTH["JWT Auth, RBAC Middleware & Zod Validation"]
+        SYNC["BlockchainSyncService & BlockchainIndexer"]
+        DBSTORE["PrismaPersistenceStore (Serializable Tx)"]
+        API --> AUTH
+        AUTH --> SYNC
+        AUTH --> DBSTORE
+    end
+
+    subgraph Storage["Relational Persistence"]
+        PG["PostgreSQL Database (Prisma ORM)"]
+        DOCS["Document Storage & SHA-256 Hashing"]
+    end
+
+    subgraph Sepolia["Ethereum Sepolia Testnet (Chain ID: 11155111)"]
+        TM["TenderManagement.sol"]
+        BS["BiddingSystem.sol"]
+        MMG["MilestoneManagement.sol"]
+        FM["FundManagement.sol"]
+    end
+
+    FE -->|"HTTPS REST + JWT"| API
+    AD -->|"HTTPS REST + Super Admin JWT"| API
+    MM -->|"Signed Transactions"| Sepolia
+    SYNC -->|"Read-Only RPC Receipt & Event Verification"| Sepolia
+    DBSTORE --> PG
+    API --> DOCS
+    BS -->|"tenderManagement()"| TM
+    FM -->|"milestoneManagement()"| MMG
+    MMG -->|"fundManagementContract()"| FM
+```
+
+### Major Workspace Packages
+
+| Workspace | Purpose |
 |---|---|
-| **Frontend** | React 18, TypeScript, Vite, Tailwind CSS, Lucide Icons, Ethers.js v6 |
-| **Backend** | Node.js, Express.js, TypeScript, JWT Authentication, Zod Validation, Multer |
-| **Database & ORM** | PostgreSQL, Prisma ORM (`Serializable` transactions for payment approval & settlement) |
-| **Smart Contracts** | Solidity `^0.8.24`, OpenZeppelin AccessControl, Hardhat, TypeChain |
-| **Target Testnet** | Ethereum Sepolia (`Chain ID: 11155111`), MetaMask |
-| **Shared Utilities** | `@tendertrace/shared` workspace package (INR/paise formatting, ID & V2 commitment helpers) |
+| [`frontend/`](frontend/) | Public transparency portal and role-specific operational dashboards with MetaMask Sepolia integration (`@tendertrace/frontend`). |
+| [`admin/`](admin/) | Independent Governance & Database Oversight portal restricted to the single designated `SUPER_ADMIN` (`@tendertrace/admin`). |
+| [`backend/`](backend/) | Express REST API, PostgreSQL/Prisma persistence, JWT/RBAC guards, `BlockchainSyncService`, and Vercel serverless entry [`api/index.ts`](backend/api/index.ts) (`@tendertrace/backend`). |
+| [`packages/contracts/`](packages/contracts/) | Four Solidity `0.8.24` contracts, Sepolia deployment manifests, preflight checks, atomic checkpoint recovery, and Hardhat test suites (`@tendertrace/contracts`). |
+| [`packages/shared/`](packages/shared/) | Shared ESM + CJS TypeScript types, role enums, Sepolia constants, INR paise formatters, and ID resolution helpers (`@tendertrace/shared`). |
+| [`scripts/`](scripts/) | End-to-end verification utility [`demo-e2e.ts`](scripts/demo-e2e.ts). |
 
 ---
 
-## 6. System Architecture
+## 📁 Project Directory Structure
 
-```mermaid
-flowchart TD
-    USERS["Citizen / Admin / Officer / Contractor / Engineer / Finance / Auditor"]
-    FE["React + Vite Frontend"]
-    BE["Node.js + Express Backend"]
-    DB["PostgreSQL + Prisma"]
-    SC["Ethereum Sepolia Smart Contracts"]
-
-    USERS --> FE
-    FE --> BE
-    BE --> DB
-    DB --> SC
+```text
+Tender Trace Project/
+├── .env.example                                  # Environment variable template (no real secrets)
+├── .gitignore                                    # Excludes .env, node_modules, dist, uploads, checkpoints
+├── package.json                                  # Root monorepo workspace & test/build scripts
+├── tsconfig.base.json                            # Shared TypeScript compiler settings
+│
+├── frontend/                                     # User-facing React + Vite application (@tendertrace/frontend)
+│   ├── jest.config.cjs                           # Frontend Jest configuration
+│   ├── package.json
+│   ├── vercel.json                               # Vite SPA build & rewrite rules
+│   ├── vite.config.ts
+│   ├── src/
+│   │   ├── App.tsx                               # Public & role-protected routes
+│   │   ├── api/client.ts                         # Axios API client with JWT refresh/interceptors
+│   │   ├── components/
+│   │   │   ├── BlockchainTxBadge.tsx             # Sepolia Etherscan transaction link badge
+│   │   │   ├── Footer.tsx
+│   │   │   ├── MilestoneTimeline.tsx             # 6-stage milestone lifecycle visualizer
+│   │   │   ├── Modal.tsx
+│   │   │   ├── Navbar.tsx
+│   │   │   ├── StatusBadge.tsx
+│   │   │   └── TransactionModal.tsx              # Wallet tx lifecycle & sync retry modal
+│   │   ├── config/contractsDeployment.json       # Synchronized Sepolia addresses & ABIs
+│   │   ├── context/
+│   │   │   ├── AuthContext.tsx                   # JWT auth state & role routing
+│   │   │   ├── Web3Context.tsx                   # MetaMask + Sepolia provider & destination checks
+│   │   │   ├── contractValidation.ts             # ABI validation, V2 hashing & bidding eligibility
+│   │   │   └── financeHelpers.ts                 # Project isolation, payment totals & milestone actions
+│   │   └── pages/
+│   │       ├── LandingPage.tsx
+│   │       ├── LoginPage.tsx
+│   │       ├── PublicTransparencyPage.tsx
+│   │       ├── PublicProjectDetailPage.tsx
+│   │       ├── ContractDetailPage.tsx
+│   │       ├── GovernmentDashboard.tsx
+│   │       ├── ContractorDashboard.tsx
+│   │       ├── EngineerDashboard.tsx
+│   │       ├── FinanceDashboard.tsx
+│   │       └── AuditorDashboard.tsx
+│   └── test/
+│       ├── contractValidation.test.ts            # Sepolia ABI, V2 commit & bidding eligibility tests
+│       └── financeDashboard.test.ts              # Project isolation, payment totals & duplicate-guard tests
+│
+├── admin/                                        # Standalone Super Admin portal (@tendertrace/admin)
+│   ├── package.json
+│   ├── vercel.json                               # Admin SPA build & rewrite rules
+│   ├── vite.config.ts
+│   └── src/
+│       ├── App.tsx                               # Super Admin protected routes
+│       ├── api/client.ts                         # Isolated admin token API client
+│       ├── components/
+│       │   ├── AdminHeader.tsx
+│       │   ├── BlockchainTxBadge.tsx
+│       │   ├── Modal.tsx
+│       │   └── StatusBadge.tsx
+│       ├── context/AuthContext.tsx
+│       └── pages/
+│           ├── LoginPage.tsx
+│           └── SuperAdminPortalPage.tsx          # Tender oversight, DB explorer, CSV export & audit view
+│
+├── backend/                                      # Node.js + Express REST API (@tendertrace/backend)
+│   ├── api/index.ts                              # Vercel serverless Express entrypoint
+│   ├── package.json
+│   ├── tsconfig.json
+│   ├── tsconfig.build.json
+│   ├── vercel.json                               # Serverless Node rewrites & deployment bundling
+│   ├── prisma/
+│   │   ├── schema.prisma                         # PostgreSQL schema (18 models, BigInt paise)
+│   │   ├── seed.ts                               # Seed script with default departments/accounts
+│   │   └── migrations/                           # Non-destructive Prisma SQL migrations
+│   │       ├── 20261128000000_init/migration.sql
+│   │       ├── 20261204000000_security_remediation/migration.sql
+│   │       ├── 20261205000000_project_budget_allocation/migration.sql
+│   │       ├── 20261214000000_governance_oversight/migration.sql
+│   │       ├── 20261216000000_blockchain_sync_indexer/migration.sql
+│   │       └── 20261220000000_payment_chain_scope/migration.sql
+│   ├── scripts/
+│   │   ├── bootstrapSuperAdmin.ts                # Single designated Super Admin bootstrapper
+│   │   ├── hashSuperAdminPassword.ts             # Hidden-input bcrypt hash generator
+│   │   └── setupSuperAdmin.ts                    # Guided local Super Admin setup utility
+│   ├── src/
+│   │   ├── app.ts                                # Express middleware, Helmet, CORS, rate-limit, routes
+│   │   ├── server.ts                             # Standalone HTTP server & indexer startup
+│   │   ├── config/
+│   │   │   ├── blockchain.ts                     # Sepolia deployment resolution & provider helpers
+│   │   │   ├── contractsDeployment.json          # Synchronized Sepolia manifest
+│   │   │   └── env.ts                            # Strict production secret & PostgreSQL validation
+│   │   ├── controllers/                          # auth, bid, tender, project, milestone, payment, public, audit, document, superAdmin
+│   │   ├── db/
+│   │   │   ├── prisma.ts                         # Store selector & resilient in-memory test store
+│   │   │   ├── prismaStore.ts                    # Serializable PostgreSQL Prisma persistence
+│   │   │   └── seedData.ts
+│   │   ├── middleware/                           # auth, rbac, validate, errorHandler
+│   │   ├── routes/                               # Mounted under /api/v1/*
+│   │   └── services/
+│   │       ├── auditService.ts
+│   │       ├── blockchainIndexer.ts              # Incremental Sepolia Tender event synchronization
+│   │       ├── blockchainSyncService.ts          # Receipt, event & EIP-7702 Delegation verification
+│   │       ├── governanceHelpers.ts
+│   │       ├── governanceStoreLogic.ts
+│   │       ├── milestoneFormatter.ts
+│   │       └── superAdminBootstrap.ts
+│   └── test/backend.test.ts                      # 49 integration & security tests
+│
+├── packages/
+│   ├── contracts/                                # Solidity contracts & Hardhat tooling (@tendertrace/contracts)
+│   │   ├── contracts/
+│   │   │   ├── TenderManagement.sol
+│   │   │   ├── BiddingSystem.sol
+│   │   │   ├── MilestoneManagement.sol
+│   │   │   └── FundManagement.sol
+│   │   ├── deployments/sepolia/contractsDeployment.json
+│   │   ├── hardhat.config.ts
+│   │   ├── package.json
+│   │   ├── scripts/
+│   │   │   ├── deploy.ts
+│   │   │   ├── deploymentRecovery.ts             # Crash-safe signed tx checkpoint engine
+│   │   │   ├── estimateGas.ts
+│   │   │   ├── preflight.ts
+│   │   │   └── rpcUtils.ts
+│   │   └── test/
+│   │       ├── TenderTrace.test.ts               # 27 contract & integration tests
+│   │       └── DeploymentRecovery.test.ts        # 22 crash/FORCE_REDEPLOY recovery tests
+│   └── shared/                                   # Shared TypeScript package (@tendertrace/shared)
+│       ├── package.json
+│       └── src/index.ts
+│
+├── scripts/demo-e2e.ts                           # End-to-end API workflow verification script
+└── *.md                                          # Detailed architecture, schema, API, security & test docs
 ```
 
-### Component Breakdown
-
-- **`frontend`**: Public & Role-facing React + Vite application (`http://localhost:5173`) featuring Public Transparency, Admin, Department Officer, Contractor, Engineer, Finance Officer, and Auditor dashboards plus MetaMask integration (`Web3Context`).
-- **`admin`**: Standalone Super Admin Governance & Database Oversight React + Vite application (`http://localhost:5174`) enforcing strict `SUPER_ADMIN` access for tender verification, archival, PostgreSQL table inspection, CSV export, and audit trails.
-- **`backend`**: Authoritative Express REST API (`http://localhost:5000/api/v1`), JWT/RBAC middleware, `BlockchainSyncService` on-chain receipt verification, `PrismaPersistenceStore` (PostgreSQL), and Super Admin APIs.
-- **`packages/contracts`**: Four modular Solidity contracts (`TenderManagement`, `BiddingSystem`, `MilestoneManagement`, `FundManagement`), Hardhat test suites, and crash-safe deployment recovery tooling (`deploymentRecovery.ts`).
-- **`packages/shared`**: Shared TypeScript constants, Sepolia chain ID configuration, INR formatting utilities, and deterministic on-chain ID resolvers.
-
 ---
 
-## 7. Tender Lifecycle Workflow
+## 🗄 Database Architecture
+
+TenderTrace uses **PostgreSQL** via **Prisma ORM** ([`backend/prisma/schema.prisma`](backend/prisma/schema.prisma)) with 18 relational models.
+
+### Core Design Principles
+- **Primary Keys:** UUID strings (`@id @default(uuid())`) across all entities.
+- **Integer Paise Monetary Precision:** Budgets, bid amounts, milestone allocations, and disbursements are stored strictly as `BigInt` paise (`1 INR = 100 paise`) — avoiding IEEE-754 floating-point rounding drift.
+- **Chain & Contract Scoped On-Chain IDs:** On-chain counters start at `1` per contract deployment. `Tender`, `Project`, `Milestone`, and `Payment` enforce composite unique constraints `@@unique([chainId, contractAddress, onChain*Id])` so Sepolia (`11155111`) IDs never collide with legacy pre-deployment or local records.
+- **Bid Confidentiality & Uniqueness:** `Bid` enforces `@@unique([tenderId, contractorId])` (one commitment per contractor per tender) and stores `commitmentHash`, `commitmentVersion`, and `status` while keeping `bidAmountPaise` and `nonce` `null` until reveal.
+- **Atomic Financial Locking & Auditability:** `Payment` enforces one record per milestone (`milestoneId @unique`), distinct `firstApproverId` and `approvedById` foreign keys, and `BlockchainTransaction` enforces `@unique` on `txHash` to block transaction replay.
+
+### Entity Relationship Diagram
 
 ```mermaid
-flowchart TD
-    S1["1. Tender Creation"] --> S2["2. Publication"]
-    S2 --> S3["3. Sealed Bidding"]
-    S3 --> S4["4. Bid Reveal"]
-    S4 --> S5["5. Evaluation"]
-    S5 --> S6["6. Award"]
-    S6 --> S7["7. Admin Budget Allocation"]
-    S7 --> S8["8. Milestone Execution"]
-    S8 --> S9["9. Evidence Submission"]
-    S9 --> S10["10. Engineer Inspection"]
-    S10 --> S11["11. Officer Approval"]
-    S11 --> S12["12. Dual Finance Approval"]
-    S12 --> S13["13. Settlement Recording"]
-    S13 --> S14["14. Public Verification"]
+erDiagram
+    Department ||--o{ User : "employs"
+    Department ||--o{ Tender : "publishes"
+    Department ||--o{ Project : "manages"
+    Contractor ||--|| User : "linked_account"
+    Contractor ||--o{ Bid : "submits"
+    Contractor ||--o{ TenderAward : "wins"
+    Contractor ||--o{ Project : "executes"
+    Tender ||--o{ Bid : "receives"
+    Tender ||--o| TenderAward : "grants"
+    Tender ||--o| Project : "creates"
+    Tender ||--o{ TenderReview : "governance_history"
+    Tender ||--o{ BlockchainTransaction : "anchors"
+    Project ||--o{ Milestone : "tracks"
+    Project ||--o{ Payment : "funds"
+    Project ||--o{ Complaint : "receives"
+    Milestone ||--o{ MilestoneEvidence : "attaches"
+    Milestone ||--o| Payment : "settles"
+    Milestone ||--o{ Approval : "records"
+    Payment ||--o{ Approval : "dual_signs"
+    User ||--o{ AuditLog : "writes"
+    User ||--o{ Notification : "receives"
 ```
 
 ---
 
-## 8. Smart Contract Responsibilities
+## ⛓ Smart Contract Architecture
 
-| Contract | Core Responsibilities |
-|---|---|
-| `TenderManagement.sol` | Tender creation, publication, closing, contractor registration/blacklisting, and tender award recording |
-| `BiddingSystem.sol` | Sealed V2 bid commitment storage, reveal preimage verification, and tender evaluation support |
-| `MilestoneManagement.sol` | Project milestone lifecycle, contractor evidence hash logging, engineer inspection, and officer sign-off |
-| `FundManagement.sol` | Project budget allocation (`ADMIN_ROLE`), contractor payment requests, dual Finance Officer approvals, and external UTR settlement recording |
+TenderTrace deploys four modular Solidity `0.8.24` contracts using OpenZeppelin `AccessControl`, `ReentrancyGuard`, and `Pausable` on **Ethereum Sepolia (Chain ID `11155111`)**.
 
-### Cross-Contract Wiring
+| Contract | Responsibilities | Key Functions | Core Events |
+|---|---|---|---|
+| `TenderManagement.sol` | Tender lifecycle, deadlines, award recording & emergency pause | `createTender`, `publishTender`, `closeTender`, `recordAward`, `cancelTender`, `getTender` | `TenderCreated`, `TenderPublished`, `TenderClosed`, `TenderAwarded`, `TenderCancelled` |
+| `BiddingSystem.sol` | Contractor registry, blacklisting & V2 commit-reveal sealed bidding | `registerContractor`, `setContractorBlacklist`, `computeCommitmentV2`, `submitBidCommitment`, `revealBid`, `evaluateBid` | `ContractorRegistered`, `ContractorBlacklisted`, `BidCommitmentSubmitted`, `BidRevealed`, `BidStatusUpdated` |
+| `MilestoneManagement.sol` | Milestone definitions, evidence SHA-256 hashes, Engineer verification & Officer approval | `createMilestone`, `submitEvidenceHash`, `verifyMilestone`, `approveMilestone`, `rejectMilestone`, `markMilestoneSettled` | `MilestoneCreated`, `EvidenceSubmitted`, `MilestoneInspected`, `MilestoneApproved`, `MilestoneRejected`, `MilestoneSettled` |
+| `FundManagement.sol` | Project budget ceilings, duplicate-guarded payment requests, dual Finance approval & UTR confirmation | `allocateBudget`, `requestPayment`, `approvePayment`, `confirmPaymentSettlement`, `rejectPayment`, `getRemainingBudget` | `BudgetAllocated`, `PaymentRequested`, `PaymentFirstApproval`, `PaymentApproved`, `PaymentSettlementConfirmed`, `PaymentRejected` |
 
-```mermaid
-flowchart LR
-    BS["BiddingSystem"] -->|"tenderManagement()"| TM["TenderManagement"]
-    FM["FundManagement"] -->|"milestoneManagement()"| MM["MilestoneManagement"]
-    MM -->|"fundManagementContract()"| FM
-```
+### Deployed Sepolia Contracts (Chain ID `11155111`)
 
----
-
-## 9. Role-Based Access Control (RBAC)
-
-TenderTrace enforces strict parity between backend REST authorization and Solidity `AccessControl` roles:
-
-| Role | Assigned Responsibilities | Explicitly Restricted From |
-|---|---|---|
-| **Government Admin (`ADMIN_ROLE` / `DEFAULT_ADMIN_ROLE`)** | Role governance, contractor verification, and project budget allocation | Creating/awarding tenders, inspecting milestones, approving milestones, or approving/settling payments |
-| **Department Officer (`DEPARTMENT_OFFICER_ROLE`)** | Creating, publishing, closing, and awarding tenders; creating and giving final approval to inspected milestones | Inspecting milestones as Engineer, allocating budgets, or approving/settling payments |
-| **Contractor** | Submitting sealed bids, revealing bids, uploading milestone evidence, requesting payment for approved milestones | Publishing/awarding tenders, inspecting/approving milestones, or approving payments |
-| **Engineer (`ENGINEER_ROLE`)** | Inspecting submitted milestone evidence and recording pass/fail decisions | Creating/awarding tenders, final milestone approval, or financial approvals |
-| **Finance Officer 1 (`FINANCE_OFFICER_ROLE`)** | Casting the first independent payment approval (`1/2`) and recording UTR settlements | Casting the second approval on the same payment |
-| **Finance Officer 2 (`FINANCE_OFFICER_ROLE`)** | Casting the independent second payment approval (`2/2`) | Re-signing an approval already granted by Finance Officer 1 |
-| **Auditor** | Inspecting immutable audit logs, flagged anomalies, and cross-checking transactions | Modifying tenders, milestones, or payments |
-| **Public Citizen** | Viewing public tenders, project progress, and verifying transaction receipts | Any authenticated write actions |
-
----
-
-## 10. Financial Approval Workflow
-
-```mermaid
-flowchart TD
-    REQ["Contractor Requests Payment for Approved Milestone"] --> FIN1["Finance Officer 1 Approves"]
-    FIN1 --> PART["Status: PARTIALLY_APPROVED (1/2)"]
-    PART --> DUP{"Same Officer or Replayed txHash?"}
-    DUP -->|"Yes"| REJ["Rejected (409 Conflict / Contract Revert)"]
-    DUP -->|"No: Distinct Finance Officer 2"| FIN2["Finance Officer 2 Approves"]
-    FIN2 --> APP["Status: APPROVED (2/2)"]
-    APP --> BANK["External Authorized Bank Processes INR Transfer"]
-    BANK --> SET["UTR Settlement Recorded -> Status: SETTLED"]
-```
-
----
-
-## 11. Ethereum Sepolia Deployment
-
-TenderTrace uses **Ethereum Sepolia (Chain ID: `11155111`)** as its sole application blockchain network.
+Verified from [`contractsDeployment.json`](packages/contracts/deployments/sepolia/contractsDeployment.json) (synchronized identically in [`backend/src/config/contractsDeployment.json`](backend/src/config/contractsDeployment.json) and [`frontend/src/config/contractsDeployment.json`](frontend/src/config/contractsDeployment.json)):
 
 | Contract | Sepolia Address | Sepolia Etherscan |
 |---|---|---|
-| `TenderManagement` | `0x67F97d7F5751dAAb663eaA187aeAFBA7D2ADB653` | [View Contract](https://sepolia.etherscan.io/address/0x67F97d7F5751dAAb663eaA187aeAFBA7D2ADB653) |
-| `BiddingSystem` | `0x742A6fd2979d193dF4dc74b9688b875AD49d3B39` | [View Contract](https://sepolia.etherscan.io/address/0x742A6fd2979d193dF4dc74b9688b875AD49d3B39) |
-| `MilestoneManagement` | `0x70d97c09F3527d9853318cD16E37E2E2e7d0C8bC` | [View Contract](https://sepolia.etherscan.io/address/0x70d97c09F3527d9853318cD16E37E2E2e7d0C8bC) |
-| `FundManagement` | `0x9b051130A43850B9E9e5d239cDbCa0c01D0Bac9a` | [View Contract](https://sepolia.etherscan.io/address/0x9b051130A43850B9E9e5d239cDbCa0c01D0Bac9a) |
+| `TenderManagement` | `0x67F97d7F5751dAAb663eaA187aeAFBA7D2ADB653` | [Inspect on Sepolia Etherscan](https://sepolia.etherscan.io/address/0x67F97d7F5751dAAb663eaA187aeAFBA7D2ADB653) |
+| `BiddingSystem` | `0x742A6fd2979d193dF4dc74b9688b875AD49d3B39` | [Inspect on Sepolia Etherscan](https://sepolia.etherscan.io/address/0x742A6fd2979d193dF4dc74b9688b875AD49d3B39) |
+| `MilestoneManagement` | `0x70d97c09F3527d9853318cD16E37E2E2e7d0C8bC` | [Inspect on Sepolia Etherscan](https://sepolia.etherscan.io/address/0x70d97c09F3527d9853318cD16E37E2E2e7d0C8bC) |
+| `FundManagement` | `0x9b051130A43850B9E9e5d239cDbCa0c01D0Bac9a` | [Inspect on Sepolia Etherscan](https://sepolia.etherscan.io/address/0x9b051130A43850B9E9e5d239cDbCa0c01D0Bac9a) |
 
-Synchronized Sepolia deployment artifacts (containing public contract addresses, ABIs, and deployment transaction hashes) are stored in:
-- `packages/contracts/deployments/sepolia/contractsDeployment.json`
-- `backend/src/config/contractsDeployment.json`
-- `frontend/src/config/contractsDeployment.json`
+### Key On-Chain & Verification Safeguards
+- **Sealed Bid Domain Separation:** `BiddingSystem.computeCommitmentV2` hashes `keccak256("TENDERTRACE_BID_V2")`, `block.chainid`, `address(this)`, `tenderId`, `msg.sender`, `amountPaise`, and `nonce`, eliminating bid copying and replay across contracts/chains.
+- **Duplicate Payment Guard & Rejection Reset:** `FundManagement.requestPayment` enforces `milestoneToPayment[milestoneId] == 0` and clears `milestoneToPayment` only inside `rejectPayment`.
+- **Dual-Control Finance Threshold:** `FundManagement.approvePayment` blocks `contractor` and `requestedBy`, prevents a wallet from signing twice (`hasApprovedPayment`), transitions to `PARTIALLY_APPROVED` at count `1`, and reaches `APPROVED` only when a distinct second `FINANCE_OFFICER_ROLE` wallet signs (`approvalCount == 2`).
+- **EIP-7702 Support:** `BlockchainSyncService` validates both direct EOA contract calls and genuine EIP-7702 `0xef0100`-delegated smart-account executions targeting the exact deployed contract address (`MilestoneManagement`, `FundManagement`).
 
 ---
 
-## 12. Installation & Setup
+## 🛡 Role-Based Access Control
+
+Authorization is enforced consistently across React route guards, Express `requireRoles(...)` + `requireVerifiedWallet` middleware, and Solidity `AccessControl` modifiers. **Root Admin has zero operational approval roles on-chain.**
+
+| Role | Permitted Actions | Explicitly Prohibited Actions |
+|---|---|---|
+| **Super Admin (`SUPER_ADMIN`)** | Access standalone `admin/` portal (`harshavardhanthite1011@gmail.com` only); review, approve, reject, suspend, flag, or archive tenders; inspect masked PostgreSQL tables; export CSVs; suspend non-admin users | Operational bidding, inspecting milestones, approving payments, or registering via public signup |
+| **Government Admin (`ADMIN_ROLE`)** | Register/blacklist contractors on `BiddingSystem`, verify contractor accounts, allocate project budgets on `FundManagement.allocateBudget`, cancel/pause tenders in governance emergencies | Creating/publishing/awarding tenders, inspecting milestones, approving milestones, or approving/settling payments |
+| **Department Officer (`DEPARTMENT_OFFICER_ROLE`)** | Draft, publish, close (`closeTender`), evaluate & award tenders; initialize project milestones; grant final approval/rejection (`approveMilestone`) on engineer-inspected milestones | Self-approving uninspected milestones, inspecting as Engineer, allocating budgets, or approving/settling payments |
+| **Contractor** | View eligible published tenders, submit & reveal V2 sealed bids, upload SHA-256 milestone completion evidence, request payment on `APPROVED` milestones once project budget is allocated | Publishing/awarding tenders, inspecting/approving milestones, or approving/settling own payments |
+| **Engineer (`ENGINEER_ROLE`)** | Inspect submitted milestone evidence on `MilestoneManagement.verifyMilestone` and record pass/fail inspection remarks | Final officer milestone approval, tender creation/award, or payment authorization |
+| **Finance Officer 1 (`FINANCE_OFFICER_ROLE`)** | View project-isolated milestones & disbursement summaries; cast **1st** independent approval (`1/2`, `PARTIALLY_APPROVED`); record external UTR settlement once `APPROVED` | Signing the 2nd co-approval on the same payment, settling before `approvalCount == 2`, or approving own requests |
+| **Finance Officer 2 (`FINANCE_OFFICER_ROLE`)** | Cast **2nd** distinct co-approval (`2/2`, `APPROVED`); reject invalid payment claims (`rejectPayment`); record confirmed UTR bank settlement (`SETTLED`) | Signing twice on one payment or bypassing distinct-signer checks |
+| **Auditor** | Read audit logs, view flagged suspicious activities, inspect cross-contract discrepancies, and audit financial ledgers | Mutating tenders, bids, milestones, or payments |
+| **Public Citizen (`PUBLIC`)** | Browse transparency overview, tenders, contract progress, settled payment totals, verify Sepolia `txHash` receipts, and submit project complaints without a wallet | Viewing private unrevealed bid amounts/nonces or invoking authenticated operational endpoints |
+
+---
+
+## 🔄 Procurement Workflow
+
+```mermaid
+flowchart TD
+    A["1. Tender Creation (Department Officer)"] --> B["2. Tender Publication (On-Chain Bid Window UTC)"]
+    B --> C["3. V2 Sealed Bid Commitment (Registered Contractors)"]
+    C --> D["4. Bidding Closure (On-Chain Deadline / closeTender)"]
+    D --> E["5. Sealed Bid Reveal (Preimage Verified on BiddingSystem)"]
+    E --> F["6. Bid Evaluation"]
+    F --> G["7. Contract Award & Project Creation"]
+    G --> H["8. Budget Allocation (Government Admin -> FundManagement)"]
+    H --> I["9. Milestone Initialization (Department Officer -> MilestoneManagement)"]
+    I --> J["10. Contractor Evidence Submission (SHA-256 Proof)"]
+    J --> K["11. Physical Inspection (Quality Engineer)"]
+    K -->|"Inspection Passed"| L["12. Department Officer Milestone Approval"]
+    K -->|"Inspection Failed"| J
+    L --> M["13. Contractor Requests Payment (Duplicate Guarded)"]
+    M --> N["14. Finance Officer 1 Signs Approval (1/2 PARTIALLY_APPROVED)"]
+    N --> O["15. Distinct Finance Officer 2 Co-Signs (2/2 APPROVED)"]
+    O --> P["16. External Bank INR Transfer & UTR Settlement (SETTLED -> Public Verification)"]
+```
+
+---
+
+## 💻 Local Installation
 
 ### Prerequisites
+- **Node.js** `>= 20` and **npm** `>= 10`
+- **PostgreSQL** `>= 14`
+- **MetaMask** browser extension configured for **Ethereum Sepolia (Chain ID `11155111`)**
+- An authenticated **Sepolia RPC URL** (e.g., Alchemy or Infura)
 
-- **Node.js** `20+` and **npm** `10+`
-- **PostgreSQL** (`14+` recommended)
-- **MetaMask** browser extension configured for Ethereum Sepolia (`11155111`)
-
-### 1. Clone the Repository
+### 1. Clone and Install Dependencies
 
 ```bash
 git clone https://github.com/harshavardhanthite1011-png/TENDER-TRACE-BLOCKCHAIN-POWERED-PUBLIC-PROCUREMENT-TRANSPARENCY-PLATFORM.git
 cd TENDER-TRACE-BLOCKCHAIN-POWERED-PUBLIC-PROCUREMENT-TRANSPARENCY-PLATFORM
-```
-
-### 2. Install Dependencies
-
-```bash
 npm install
 ```
 
-### 3. Environment Setup
+### 2. Configure Environment Variables
 
 ```bash
 cp .env.example .env
 ```
 
-Update `.env` with your local values (**never commit `.env` or real credentials**):
+Edit `.env` locally with placeholders replaced (**never commit `.env` or real keys**):
 
 ```env
+PORT=5000
+NODE_ENV=development
+FRONTEND_URL=http://localhost:5173
+ADMIN_URL=http://localhost:5174
+
 DATABASE_URL=postgresql://USER:PASSWORD@localhost:5432/tendertrace?schema=public
+JWT_ACCESS_SECRET=REPLACE_WITH_32_PLUS_CHAR_RANDOM_SECRET
+JWT_REFRESH_SECRET=REPLACE_WITH_DISTINCT_32_PLUS_CHAR_RANDOM_SECRET
+
+HARDHAT_NETWORK=sepolia
 SEPOLIA_RPC_URL=https://eth-sepolia.g.alchemy.com/v2/YOUR_API_KEY
-JWT_ACCESS_SECRET=YOUR_JWT_ACCESS_SECRET_MIN_32_CHARS
-JWT_REFRESH_SECRET=YOUR_JWT_REFRESH_SECRET_MIN_32_CHARS
-DEPLOYER_PRIVATE_KEY=YOUR_PRIVATE_KEY
+SUPER_ADMIN_EMAIL=harshavardhanthite1011@gmail.com
+SUPER_ADMIN_PASSWORD_HASH=GENERATE_WITH_SUPERADMIN_SETUP
 ```
 
-### 4. Database Setup (PostgreSQL + Prisma)
-
-Generate the Prisma Client, apply migrations, and optionally seed demo records:
+### 3. Build Shared Package, Migrate PostgreSQL & Bootstrap Super Admin
 
 ```bash
+npm run build --workspace=@tendertrace/shared
 npm run db:generate
-npm run db:migrate
+npm run db:migrate --workspace=@tendertrace/backend   # or: npm run db:migrate:deploy --workspace=@tendertrace/backend
 npm run db:seed
+
+# Interactive hidden-input setup for the single designated SUPER_ADMIN account:
+cd backend && npm run superadmin:setup
 ```
 
-### 5. Local Development
+### 4. Start Local Development
 
-Start the backend REST API (`http://localhost:5000/api/v1`), public React frontend (`http://localhost:5173`), and standalone Super Admin portal (`http://localhost:5174`) together:
+Run all three applications concurrently from the repository root:
 
 ```bash
 npm run dev
 ```
 
-Or run each application independently from its own directory in separate terminals:
+Or launch each application independently:
 
 ```bash
-# Terminal 1: Backend API
-cd backend
-npm install
-npm run dev
+# Terminal 1 — Express Backend API (http://localhost:5000/api/v1)
+cd backend && npm run dev
 
-# Terminal 2: Public & Role Frontend
-cd frontend
-npm install
-npm run dev
+# Terminal 2 — User & Role Frontend (http://localhost:5173)
+cd frontend && npm run dev
 
-# Terminal 3: Super Admin Governance Portal
-cd admin
-npm install
-npm run dev
-```
-
-> **Note:** The running frontend and backend target **Ethereum Sepolia (`11155111`) exclusively**. Hardhat (`31337`) is retained strictly for Solidity compilation (`npm run contracts:compile`) and automated contract/recovery test suites.
-
----
-
-## 13. Testing Instructions
-
-Run the complete test and build suite:
-
-```bash
-# 1. Smart contract & deployment recovery tests (Hardhat ephemeral EVM)
-npm run contracts:test
-
-# 2. Backend API, RBAC, dual-finance, & persistence tests
-npm test --workspace=@tendertrace/backend
-
-# 3. TypeScript checks across all workspaces
-./node_modules/.bin/tsc --noEmit -p packages/shared/tsconfig.json
-./node_modules/.bin/tsc --noEmit -p backend/tsconfig.json
-./node_modules/.bin/tsc --noEmit -p frontend/tsconfig.json
-./node_modules/.bin/tsc --noEmit -p admin/tsconfig.json
-./node_modules/.bin/tsc --noEmit -p packages/contracts/tsconfig.json
-
-# 4. Full monorepo build
-npm run build
+# Terminal 3 — Standalone Super Admin Portal (http://localhost:5174)
+cd admin && npm run dev
 ```
 
 ---
 
-## 14. Screenshots
+## 📡 API Overview
 
-UI views included in the application (run `npm run dev` and open `http://localhost:5173` to preview interactively):
+All REST endpoints are mounted under `/api/v1` (with `/health` at root) via [`backend/src/routes/index.ts`](backend/src/routes/index.ts). Protected endpoints expect `Authorization: Bearer <accessToken>` JWT tokens and validate request bodies with Zod.
 
-- **Landing Page & Public Transparency Portal** (`/`, `/public`): Public KPIs, tender search, milestone tracking, and Sepolia transaction verification.
-- **Role Dashboards** (`/login` -> role-based routes): Dedicated workflows for Government Admin, Department Officer, Contractor, Engineer, Finance Officer, and Auditor.
+| Route Prefix | Controller Module | Scope |
+|---|---|---|
+| `/api/v1/auth` | `AuthController` | Login (rate-limited), register (operational roles blocked), refresh token, `/me`, notifications, wallet linking |
+| `/api/v1/public` | `PublicController` | Wallet-free platform overview, public tenders, public projects, milestone tracking, `verify-transaction/:txHash`, citizen complaints |
+| `/api/v1/tenders` | `TenderController` & `BidController` | Tender CRUD/publish/close/award, `closure-status`, contractor eligibility, sealed V2 bid commit & reveal |
+| `/api/v1/projects` | `ProjectController` | Project listing/details, on-chain `allocate-budget`, milestone initialization & reconciliation (`/milestones/sync`) |
+| `/api/v1/milestones` | `MilestoneController` | Evidence submission, Engineer inspection, Department Officer approval/rejection |
+| `/api/v1/payments` | `PaymentController` | Project-isolated payment listing, milestone `/on-chain-status` check, idempotent `/reconcile`, payment request, dual approvals, UTR settlement, `/projects/:id/summary` |
+| `/api/v1/documents` | `DocumentController` | Multipart file upload (`/upload`), SHA-256 checksum comparison (`/verify-hash`, `/verify-file`) |
+| `/api/v1/audits` | `AuditController` | Immutable audit log feed & anomaly alerts for Auditors/Admins |
+| `/api/v1/super-admin` | `SuperAdminController` | Strict `SUPER_ADMIN`-only governance review, archival, database browser, CSV exports & user controls |
 
-*(No fabricated screenshots or synthetic telemetry are attached; capture live screenshots from your local deployment when preparing presentation slides.)*
+Verified example public checks:
 
----
+```bash
+curl http://localhost:5000/health
+curl http://localhost:5000/api/v1/public/overview
+```
 
-## 15. Security Considerations
-
-- **Access Control & Least Privilege**: Root Admin holds administrative governance roles only and holds zero operational roles (`DEPARTMENT_OFFICER_ROLE`, `ENGINEER_ROLE`, `FINANCE_OFFICER_ROLE`) on-chain.
-- **Dual Finance Separation**: First and second approvals must come from distinct `FINANCE_OFFICER_ROLE` accounts; replay of consumed `blockchainTxHash` values is rejected at both database (`BlockchainTransaction` unique index) and controller levels.
-- **Production Secret Hardening**: `validateProductionConfig` fails startup if `JWT_ACCESS_SECRET` / `JWT_REFRESH_SECRET` are short or placeholder values, or if `DATABASE_URL` is unconfigured in `NODE_ENV=production`.
-- **Deployment Safety**: Atomic checkpointed transaction recovery (`deploymentRecovery.ts`) validates `keccak256(rawSignedTx)`, chain ID, signer, nonce, and deterministic `CREATE` address before rebroadcasting, scrubs `rawSignedTx` upon confirmation, and never commits real `.env` files or checkpoints to Git.
-
----
-
-## 16. Current Limitations
-
-- TenderTrace is a **prototype** running on Ethereum Sepolia testnet, not a government-integrated production deployment.
-- Monetary settlement executes actual INR transfers **outside** the blockchain in authorized banking systems; TenderTrace records UTR references and on-chain authorization state only.
-- Uploaded procurement evidence files are stored locally under `uploads/` and integrity-verified via SHA-256 hashes rather than decentralized storage (such as IPFS/Filecoin).
-- Role authentication relies on JWT credentials + verified wallet ownership rather than government PKI / e-Sign / Aadhaar identity providers.
+Full request/response contracts are documented in [`API_DOCUMENTATION.md`](API_DOCUMENTATION.md).
 
 ---
 
-## 17. Future Enhancements
+## 🧪 Testing and Quality Assurance
 
-- Integration with decentralized document storage (IPFS) for immutable evidence archiving.
-- Hardware/multi-sig wallet governance (e.g., Safe) for administrative `DEFAULT_ADMIN_ROLE` operations.
-- Automated bank-feed reconciliation for UTR settlement verification.
-- Formal third-party smart contract security audit and mainnet L2 deployment evaluation.
-- Real-time blockchain event indexing and automated anomaly alerts for public oversight bodies.
+All workspace suites were verified locally prior to publishing this documentation:
+
+| Check | Command | Observed Result | Scope / Notes |
+|---|---|---|---|
+| **Smart Contracts & Recovery** | `npm run contracts:test` | **49 / 49 passed** | Hardhat ephemeral EVM: `TenderTrace.test.ts` (27) + `DeploymentRecovery.test.ts` (22) |
+| **Backend Integration & Security** | `npm test --workspace=@tendertrace/backend` | **49 / 49 passed** | Express API, RBAC parity, dual finance approval, Super Admin, EIP-7702 & payment reconciliation |
+| **Frontend Validation & Finance** | `npm test --workspace=@tendertrace/frontend` | **14 / 14 passed** | `tsc --noEmit` + Jest suites (`contractValidation.test.ts` 10, `financeDashboard.test.ts` 4) |
+| **Admin Portal Typecheck** | `npm run typecheck --workspace=@tendertrace/admin` | **Passed (0 errors)** | `tsc --noEmit` static verification |
+| **Prisma Schema Validation** | `cd backend && npx prisma validate` | **Valid** | Checks relational schema integrity |
+| **Full Monorepo Build** | `npm run build` | **Passed** | Builds `shared`, `frontend`, `backend`, `admin`, and compiles `contracts` |
 
 ---
 
-## Project Documentation
+## 🚀 Deployment
 
-| Document | Description |
+- **Live Frontend URL:** [https://tender-trace-blockchain-powered-pub.vercel.app/](https://tender-trace-blockchain-powered-pub.vercel.app/)
+- **Deployment Architecture:** The monorepo is structured with independent Vercel configuration files for three separate deployments:
+  - [`frontend/vercel.json`](frontend/vercel.json) — Vite React frontend (`VITE_API_URL`, `VITE_ADMIN_URL`)
+  - [`admin/vercel.json`](admin/vercel.json) — Standalone Super Admin Vite app (`VITE_API_URL`, `VITE_PUBLIC_PORTAL_URL`)
+  - [`backend/vercel.json`](backend/vercel.json) + [`backend/api/index.ts`](backend/api/index.ts) — Serverless Express adapter (`DATABASE_URL`, `JWT_ACCESS_SECRET`, `JWT_REFRESH_SECRET`, `SEPOLIA_RPC_URL`, `FRONTEND_URL`, `ADMIN_URL`, `CORS_ALLOWED_ORIGINS`, `SUPER_ADMIN_EMAIL`, `SUPER_ADMIN_PASSWORD_HASH`)
+
+> **Important Deployment Disclosure:** While the live frontend is accessible via Vercel, full production operation of `backend/`, `admin/`, and persistent PostgreSQL depends on provisioning a **hosted production PostgreSQL instance** (local `localhost:5432` cannot be reached from serverless functions) and setting all required production secrets on Vercel. Additionally, the Express backend falls back to ephemeral `/tmp/tendertrace-uploads` when running in read-only serverless environments unless external object storage is configured.
+
+See [`DEPLOYMENT_GUIDE.md`](DEPLOYMENT_GUIDE.md) for the complete deployment checklist.
+
+---
+
+## 🔒 Security and Limitations
+
+### Implemented Controls
+- **No Secrets Committed:** `.env` and `backend/.env` are excluded via [`.gitignore`](.gitignore); `.env.example` contains placeholder values only.
+- **Production Boot Fail-Safe:** `validateProductionConfig` blocks startup in `NODE_ENV=production` if `DATABASE_URL` is missing or `JWT_ACCESS_SECRET` / `JWT_REFRESH_SECRET` are under 32 chars, equal, or placeholder values.
+- **Signed Transaction Receipt Verification:** Backend sync routes validate live Sepolia receipts, chain ID `11155111`, event arguments, destination addresses (and EIP-7702 inner call targets), and block `txHash` replay via `BlockchainTransaction`.
+- **Single Fixed Super Admin & Rate Limiting:** Public registration rejects operational and administrative roles; Super Admin login routes are rate-limited (`loginRateLimiter`) and `SUPER_ADMIN` accounts cannot be created publicly.
+
+### Known Prototype Limitations
+- **Testnet Only:** Operates exclusively on **Ethereum Sepolia**; transactions require Sepolia test ETH for gas.
+- **External INR Settlement:** Real banking transfers are simulated/recorded externally via UTR reference strings; no direct banking API/RTGS integration exists.
+- **Serverless File Uploads:** Local disk storage (`./uploads`) on traditional hosts vs ephemeral `/tmp` in Vercel serverless functions is intended for prototype SHA-256 verification rather than long-term decentralized archiving (e.g., IPFS/S3).
+- **Identity Provider:** Authentication relies on bcrypt + JWT + verified MetaMask wallet addresses rather than government PKI / e-Sign.
+
+---
+
+## 🖼 Screenshots and Demonstration
+
+No pre-captured screenshot image files are currently stored in the repository (all UI workflows run live when launched locally or connected to a deployed backend).
+
+To add presentation screenshots cleanly:
+1. Start the local stack (`npm run dev`) or open your deployed instance.
+2. Capture key views (`LandingPage`, `PublicTransparencyPage`, `GovernmentDashboard`, `ContractorDashboard`, `EngineerDashboard`, `FinanceDashboard`, `SuperAdminPortalPage`).
+3. Save them under `docs/screenshots/` and embed them here with verified relative links.
+
+---
+
+## 📚 Documentation Navigation
+
+| Document | Focus Area |
 |---|---|
-| [ARCHITECTURE.md](ARCHITECTURE.md) | System design and architectural decisions |
-| [DATABASE_SCHEMA.md](DATABASE_SCHEMA.md) | PostgreSQL + Prisma data model |
-| [API_DOCUMENTATION.md](API_DOCUMENTATION.md) | Backend REST endpoint reference |
-| [DEPLOYMENT_GUIDE.md](DEPLOYMENT_GUIDE.md) | Sepolia deployment and verification guide |
-| [SECURITY_CHECKLIST.md](SECURITY_CHECKLIST.md) | Security controls and separation-of-duties checklist |
-| [TEST_REPORT.md](TEST_REPORT.md) | Testing coverage and verification summary |
-| [PHASE_STATUS.md](PHASE_STATUS.md) | Project milestone and completion status |
-| [TODO.md](TODO.md) | Backlog and future enhancements |
+| [`ARCHITECTURE.md`](ARCHITECTURE.md) | System design, layering, and trust boundaries |
+| [`DATABASE_SCHEMA.md`](DATABASE_SCHEMA.md) | PostgreSQL + Prisma models, constraints, and relations |
+| [`API_DOCUMENTATION.md`](API_DOCUMENTATION.md) | Complete REST API endpoint specifications |
+| [`DEPLOYMENT_GUIDE.md`](DEPLOYMENT_GUIDE.md) | Sepolia deployment, recovery tooling, and Vercel setup |
+| [`SECURITY_CHECKLIST.md`](SECURITY_CHECKLIST.md) | Separation-of-duties and cryptographic audit checklist |
+| [`TEST_REPORT.md`](TEST_REPORT.md) | Historical verification snapshot & test matrix |
+| [`PHASE_STATUS.md`](PHASE_STATUS.md) | Milestone & project phase tracking |
+| [`TODO.md`](TODO.md) | Future enhancements and backlog |
